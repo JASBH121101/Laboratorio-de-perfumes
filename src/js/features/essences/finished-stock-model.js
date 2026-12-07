@@ -1,5 +1,5 @@
 export const FINISHED_STOCK_SCHEMA_VERSION = 1;
-export const FINISHED_STOCK_MOVEMENT_TYPES = Object.freeze(["sale","sample","damage","gift","return"]);
+export const FINISHED_STOCK_MOVEMENT_TYPES = Object.freeze(["sale","sample","damage","gift","return","adjustment_in","adjustment_out"]);
 const clean=(value,limit,label,required=false)=>{
   const text=String(value??"").trim().replace(/\s+/g," ");
   if(required&&!text)throw new Error(label+" es obligatorio.");
@@ -46,10 +46,12 @@ export function validateFinishedStockBatch(record){
     const unitsProduced=number(p.unitsProduced,"Las unidades envasadas",{min:1,max:1000000,integer:true});
     const related=normalizedMovements.filter(m=>m.packagingId===id);
     if(related.length!==normalizedMovements.filter(m=>m.packagingId===id).length)throw new Error("Movimiento sin presentación válida.");
-    const outbound=related.filter(m=>m.type!=="return").reduce((s,m)=>s+m.quantity,0);
+    const outbound=related.filter(m=>["sale","sample","damage","gift"].includes(m.type)).reduce((s,m)=>s+m.quantity,0);
     const returned=related.filter(m=>m.type==="return").reduce((s,m)=>s+m.quantity,0);
+    const adjustmentIn=related.filter(m=>m.type==="adjustment_in").reduce((s,m)=>s+m.quantity,0);
+    const adjustmentOut=related.filter(m=>m.type==="adjustment_out").reduce((s,m)=>s+m.quantity,0);
     if(returned>outbound)throw new Error("Las devoluciones no pueden superar las unidades que salieron.");
-    const unitsAvailable=unitsProduced-outbound+returned;
+    const unitsAvailable=unitsProduced-outbound+returned+adjustmentIn-adjustmentOut;
     if(unitsAvailable<0)throw new Error("Los movimientos superan las unidades disponibles.");
     return {id,sizeMl,unitsProduced,unitsAvailable};
   });
@@ -99,14 +101,19 @@ export function recordFinishedStockMovement(batch,input={},{
   if(!FINISHED_STOCK_MOVEMENT_TYPES.includes(type))throw new Error("Seleccioná un tipo de movimiento válido.");
   const quantity=number(input.quantity,"La cantidad de unidades",{min:1,max:1000000,integer:true});
   const related=current.movements.filter(m=>m.packagingId===packaging.id);
-  const outbound=related.filter(m=>m.type!=="return").reduce((s,m)=>s+m.quantity,0);
+  const outbound=related.filter(m=>["sale","sample","damage","gift"].includes(m.type)).reduce((s,m)=>s+m.quantity,0);
   const returned=related.filter(m=>m.type==="return").reduce((s,m)=>s+m.quantity,0);
-  const available=packaging.unitsProduced-outbound+returned;
+  const adjustmentIn=related.filter(m=>m.type==="adjustment_in").reduce((s,m)=>s+m.quantity,0);
+  const adjustmentOut=related.filter(m=>m.type==="adjustment_out").reduce((s,m)=>s+m.quantity,0);
+  const available=packaging.unitsProduced-outbound+returned+adjustmentIn-adjustmentOut;
   if(type==="return"){
     if(quantity>outbound-returned)throw new Error("La devolución supera las unidades que habían salido y siguen sin devolverse.");
-  }else if(quantity>available){
+  }else if(type==="adjustment_out"&&quantity>available){
+    throw new Error("El ajuste de salida supera las unidades disponibles.");
+  }else if(["sale","sample","damage","gift"].includes(type)&&quantity>available){
     throw new Error("No hay unidades suficientes. Disponibles: "+available+".");
   }
+  if(type.startsWith("adjustment_")&&!String(input.notes??"").trim())throw new Error("Los ajustes de inventario requieren una justificación.");
   return validateFinishedStockBatch({
     ...current,
     movements:[...current.movements,{id,packagingId:packaging.id,type,quantity,notes:input.notes??"",movedAt:input.movedAt??now}],
