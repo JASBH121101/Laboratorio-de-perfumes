@@ -194,6 +194,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     await writeOne(FORMULAS,KEYS.formulas,row,validateEssenceFormula,"hojas de formulación");return row;
   }
   async function removeFormula(id){
+    if((await listProductionPlans()).some(plan=>plan.formulaId===id))throw new Error("No se puede eliminar la hoja porque tiene órdenes de fabricación asociadas.");
     await deleteOne(FORMULAS,KEYS.formulas,id,validateEssenceFormula,"hojas de formulación");
   }
 
@@ -255,36 +256,43 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     const tx=db.transaction([LOTS,PRODUCTIONS],"readwrite");
     const finished=transactionFinished(tx);
     let failure=null,result=null;
+    const abortWith=(error)=>{failure=error;try{tx.abort();}catch{}};
     const planRequest=tx.objectStore(PRODUCTIONS).get(id);
-    const lotsById=new Map();
-    let pending=1;
-    const complete=()=>{
-      pending-=1;
-      if(pending!==0)return;
+    planRequest.onerror=()=>abortWith(planRequest.error||new Error("No se pudo leer la orden."));
+    planRequest.onsuccess=()=>{
       try{
         const plan=validateEssenceProductionPlan(planRequest.result);
-        const executed=executeEssenceProductionPlan(plan,{actualOutputMl,actualConsumptions,executedAt});
-        const updated=[];
-        for(const component of executed.components){
-          const lot=validateEssenceLot(lotsById.get(component.lotId));
-          if(lot.essenceId!==component.essenceId)throw new Error("El lote ya no corresponde a la esencia de la orden.");
-          if(component.actualMl>lot.remainingMl)throw new Error("Saldo insuficiente en "+(lot.lotCode||lot.id)+": disponible "+lot.remainingMl+" ml, solicitado "+component.actualMl+" ml.");
-          updated.push(validateEssenceLot({...lot,remainingMl:Number((lot.remainingMl-component.actualMl).toFixed(6)),updatedAt:executedAt}));
+        const lotRows=new Map();
+        const requests=plan.components.map(component=>({
+          lotId:component.lotId,
+          request:tx.objectStore(LOTS).get(component.lotId)
+        }));
+        let pending=requests.length;
+        if(!pending)throw new Error("La orden no contiene lotes.");
+        const finishLots=()=>{
+          pending-=1;
+          if(pending!==0)return;
+          try{
+            const executed=executeEssenceProductionPlan(plan,{actualOutputMl,actualConsumptions,executedAt});
+            const updated=[];
+            for(const component of executed.components){
+              const lot=validateEssenceLot(lotRows.get(component.lotId));
+              if(lot.essenceId!==component.essenceId)throw new Error("El lote ya no corresponde a la esencia de la orden.");
+              if(component.actualMl>lot.remainingMl)throw new Error("Saldo insuficiente en "+(lot.lotCode||lot.id)+": disponible "+lot.remainingMl+" ml, solicitado "+component.actualMl+" ml.");
+              updated.push(validateEssenceLot({...lot,remainingMl:Number((lot.remainingMl-component.actualMl).toFixed(6)),updatedAt:executedAt}));
+            }
+            const lotStore=tx.objectStore(LOTS);
+            updated.forEach(lot=>lotStore.put(lot));
+            tx.objectStore(PRODUCTIONS).put(executed);
+            result=executed;
+          }catch(error){abortWith(error);}
+        };
+        for(const item of requests){
+          item.request.onsuccess=()=>{lotRows.set(item.lotId,item.request.result);finishLots();};
+          item.request.onerror=()=>abortWith(item.request.error||new Error("No se pudo consultar un lote."));
         }
-        const lotStore=tx.objectStore(LOTS);
-        updated.forEach(lot=>lotStore.put(lot));
-        tx.objectStore(PRODUCTIONS).put(executed);
-        result=executed;
-      }catch(error){failure=error;try{tx.abort();}catch{}}
+      }catch(error){abortWith(error);}
     };
-    planRequest.onsuccess=complete;
-    planRequest.onerror=()=>{failure=planRequest.error;try{tx.abort();}catch{}};
-    for(const component of (await getProductionPlan(id))?.components??[]){
-      pending+=1;
-      const request=tx.objectStore(LOTS).get(component.lotId);
-      request.onsuccess=()=>{lotsById.set(component.lotId,request.result);complete();};
-      request.onerror=()=>{failure=request.error;try{tx.abort();}catch{}};
-    }
     try{await finished;}catch(error){throw failure||error;}
     if(failure)throw failure;
     return result;

@@ -73,14 +73,14 @@ test("Block 08: actual consumption deducts each lot once and preserves the produ
 test("Block 08: insufficient real stock aborts without partially deducting any lot",async()=>{
   const data=setupFormula(),repo=createEssenceRepository({indexedDBApi:null,storage:memoryStorage()});
   await repo.put(essence("essence-a"));await repo.put(essence("essence-b"));
-  await repo.putLot(data.first);await repo.putLot(lot("lot-b","essence-b",2));
+  await repo.putLot(data.first);await repo.putLot(lot("lot-b","essence-b",4.5));
   await repo.putFormula(data.formula);
   await repo.putProductionPlan(makePlan(data));
   await assert.rejects(repo.executeProductionPlan("production-a",{actualOutputMl:48,actualConsumptions:[
-    {lotId:"lot-a",consumedMl:6},{lotId:"lot-b",consumedMl:3}
+    {lotId:"lot-a",consumedMl:6},{lotId:"lot-b",consumedMl:5}
   ]}),/Saldo insuficiente/);
   assert.equal((await repo.getLot("lot-a")).remainingMl,50);
-  assert.equal((await repo.getLot("lot-b")).remainingMl,2);
+  assert.equal((await repo.getLot("lot-b")).remainingMl,4.5);
   assert.equal((await repo.getProductionPlan("production-a")).status,"planned");
 });
 

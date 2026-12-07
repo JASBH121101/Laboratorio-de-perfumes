@@ -68,6 +68,8 @@ export function validateEssenceProductionPlan(record) {
   if (Math.abs(plannedTotal - concentrateMl) > 0.001) {
     throw new Error("Las cantidades planificadas deben coincidir con el volumen de concentrado.");
   }
+  const vehicleMl = Number(record.vehicleMl);
+  if (!Number.isFinite(vehicleMl) || vehicleMl < 0 || vehicleMl > 100000) throw new Error("El volumen de vehículo no es válido.");
   const actualOutputMl = record.status === "executed" ? positive(record.actualOutputMl, "El volumen real producido") : null;
   const executedAt = record.status === "executed" ? iso(record.executedAt, "La fecha de ejecución") : null;
   return {
@@ -77,8 +79,7 @@ export function validateEssenceProductionPlan(record) {
     formulaName: clean(record.formulaName, 120, "Nombre de la fórmula", true),
     productName: clean(record.productName, 120, "Nombre de la producción", true),
     batchCode: clean(record.batchCode, 80, "Código de producción", true),
-    batchVolumeMl, concentrationPercent, concentrateMl,
-    vehicleMl: positive(record.vehicleMl, "El volumen de vehículo", 100000) === 0 ? 0 : Number(record.vehicleMl),
+    batchVolumeMl, concentrationPercent, concentrateMl, vehicleMl,
     components,
     status: record.status,
     actualOutputMl,
