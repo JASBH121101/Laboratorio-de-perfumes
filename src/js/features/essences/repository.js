@@ -5,9 +5,10 @@ import { validateEssenceProductionPlan, executeEssenceProductionPlan } from "./p
 import { validateFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
 import { validateProductionCostSheet } from "./production-cost-model.js";
 import { validateInventoryStocktake } from "./inventory-model.js";
+import { validateMacerationBatch } from "./maceration-model.js";
 
-const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=7;
-const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions", FINISHED_STOCK="finishedStock", COST_SHEETS="costSheets", STOCKTAKES="stocktakes";
+const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=8;
+const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions", FINISHED_STOCK="finishedStock", COST_SHEETS="costSheets", STOCKTAKES="stocktakes", MACERATIONS="macerations";
 const KEYS={
   essences:"jb-perfume-lab-essences-v1",
   lots:"jb-perfume-lab-essence-lots-v1",
@@ -16,7 +17,8 @@ const KEYS={
   productions:"jb-perfume-lab-essence-productions-v1",
   finishedStock:"jb-perfume-lab-finished-stock-v1",
   costSheets:"jb-perfume-lab-production-cost-sheets-v1",
-  stocktakes:"jb-perfume-lab-inventory-stocktakes-v1"
+  stocktakes:"jb-perfume-lab-inventory-stocktakes-v1",
+  macerations:"jb-perfume-lab-maceration-batches-v1"
 };
 const requestResult=request=>new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result);
@@ -56,6 +58,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
         if(!db.objectStoreNames.contains(FINISHED_STOCK))db.createObjectStore(FINISHED_STOCK,{keyPath:"id"});
         if(!db.objectStoreNames.contains(COST_SHEETS))db.createObjectStore(COST_SHEETS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(STOCKTAKES))db.createObjectStore(STOCKTAKES,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(MACERATIONS))db.createObjectStore(MACERATIONS,{keyPath:"id"});
       };
       request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
       request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
@@ -308,6 +311,23 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   }
 
 
+  async function listMacerationBatches(){return (await readStore(MACERATIONS,KEYS.macerations,validateMacerationBatch,"lotes de maceración")).sort((a,b)=>b.startDate.localeCompare(a.startDate));}
+  async function getMacerationBatch(id){
+    const db=await openDatabase();let row;
+    if(!db)row=readFallback(storage,KEYS.macerations,validateMacerationBatch,"lotes de maceración").find(x=>x.id===id);
+    else row=await getRaw(MACERATIONS,id);
+    return row?validateMacerationBatch(row):null;
+  }
+  async function putMacerationBatch(batch){
+    const row=validateMacerationBatch(batch),production=await getProductionPlan(row.productionId);
+    if(!production||production.status!=="executed")throw new Error("La maceración debe vincularse a una fabricación ejecutada.");
+    if(row.batchCode!==production.batchCode||row.productName!==production.productName||row.formulaId!==production.formulaId||row.concentrationPercent!==production.concentrationPercent||row.batchVolumeMl!==production.batchVolumeMl||row.actualOutputMl!==production.actualOutputMl)throw new Error("Los datos del lote de maceración no coinciden con la fabricación vinculada.");
+    const existing=await getMacerationBatch(row.id),duplicate=(await listMacerationBatches()).find(item=>item.productionId===row.productionId&&item.id!==row.id);
+    if(duplicate)throw new Error("Esta fabricación ya tiene un seguimiento de maceración. Cada fabricación admite un solo registro.");
+    if(existing&&existing.productionId!==row.productionId)throw new Error("No se puede reasignar un seguimiento a otra fabricación.");
+    await writeOne(MACERATIONS,KEYS.macerations,row,validateMacerationBatch,"lotes de maceración");return row;
+  }
+
   async function listFinishedStock(){
     return (await readStore(FINISHED_STOCK,KEYS.finishedStock,validateFinishedStockBatch,"inventario terminado"))
       .sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
@@ -435,8 +455,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     return rows;
   }
   async function exportSnapshot(){
-    const [essences,lots,formulas,productions,finishedStock,costSheets,stocktakes]=await Promise.all([
-      list(),listLots(),listFormulas(),listProductionPlans(),listFinishedStock(),listCostSheets(),listInventoryStocktakes()
+    const [essences,lots,formulas,productions,finishedStock,costSheets,stocktakes,macerations]=await Promise.all([
+      list(),listLots(),listFormulas(),listProductionPlans(),listFinishedStock(),listCostSheets(),listInventoryStocktakes(),listMacerationBatches()
     ]);
     const db=await openDatabase();
     let documents;
@@ -445,7 +465,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
       const tx=db.transaction(DOCUMENTS,"readonly"),finished=transactionFinished(tx);
       documents=await requestResult(tx.objectStore(DOCUMENTS).getAll());await finished;
     }
-    return {schemaVersion:1,essences,lots,documents:documents.map(row=>({...validateEssenceDocument(row),attachment:row.attachment??null})),formulas,productions,finishedStock,costSheets,stocktakes};
+    return {schemaVersion:1,essences,lots,documents:documents.map(row=>({...validateEssenceDocument(row),attachment:row.attachment??null})),formulas,productions,finishedStock,costSheets,stocktakes,macerations};
   }
   async function restoreSnapshot(snapshot){
     if(!snapshot||typeof snapshot!=="object"||snapshot.schemaVersion!==1)throw new Error("La estructura del respaldo no es compatible.");
@@ -467,7 +487,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
       productions:uniqueRecords((data.productions??[]).map(validateEssenceProductionPlan),"órdenes de fabricación"),
       finishedStock:uniqueRecords((data.finishedStock??[]).map(validateFinishedStockBatch),"inventario terminado"),
       costSheets:uniqueRecords((data.costSheets??[]).map(validateProductionCostSheet),"fichas de costos"),
-      stocktakes:uniqueRecords((data.stocktakes??[]).map(validateInventoryStocktake),"conteos físicos")
+      stocktakes:uniqueRecords((data.stocktakes??[]).map(validateInventoryStocktake),"conteos físicos"),
+      macerations:uniqueRecords((data.macerations??[]).map(validateMacerationBatch),"lotes de maceración")
     };
     const ids=key=>new Set(rows[key].map(row=>row.id));
     const essenceIds=ids("essences"),lotMap=new Map(rows.lots.map(row=>[row.id,row])),formulaIds=ids("formulas");
@@ -482,14 +503,16 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     for(const stock of rows.finishedStock){const production=productionMap.get(stock.productionId);if(!production||production.status!=="executed"||production.actualOutputMl!==stock.actualOutputMl)throw new Error("El inventario "+stock.id+" no corresponde a una fabricación ejecutada.");}
     for(const sheet of rows.costSheets){const production=productionMap.get(sheet.productionId),stock=stockMap.get(sheet.stockBatchId);if(!production||production.status!=="executed"||!stock||stock.productionId!==production.id)throw new Error("La ficha de costos "+sheet.id+" tiene vínculos de fabricación/inventario inválidos.");}
     for(const count of rows.stocktakes)if(!stockMap.has(count.stockBatchId))throw new Error("El conteo "+count.id+" apunta a un lote de inventario inexistente.");
+    const seenMacerationProductions=new Set();
+    for(const batch of rows.macerations){const production=productionMap.get(batch.productionId);if(!production||production.status!=="executed"||production.batchCode!==batch.batchCode||production.productName!==batch.productName||production.formulaId!==batch.formulaId||production.concentrationPercent!==batch.concentrationPercent||production.batchVolumeMl!==batch.batchVolumeMl||production.actualOutputMl!==batch.actualOutputMl)throw new Error("El seguimiento de maceración "+batch.id+" no coincide con una fabricación ejecutada.");if(seenMacerationProductions.has(batch.productionId))throw new Error("Una fabricación no puede tener dos seguimientos de maceración.");seenMacerationProductions.add(batch.productionId);}
     const db=await openDatabase();
-    const stores=[STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES];
-    const values=[rows.essences,rows.lots,rows.documents,rows.formulas,rows.productions,rows.finishedStock,rows.costSheets,rows.stocktakes];
+    const stores=[STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES,MACERATIONS];
+    const values=[rows.essences,rows.lots,rows.documents,rows.formulas,rows.productions,rows.finishedStock,rows.costSheets,rows.stocktakes,rows.macerations];
     if(!db){
       if(rows.documents.some(row=>row.attachment))throw new Error("Los adjuntos requieren IndexedDB; no se puede restaurar este respaldo en modo localStorage.");
       const keys=Object.values(KEYS),previous=keys.map(key=>storage?.getItem(key)??null);
       try{
-        for(let i=0;i<keys.length;i++)writeFallback(storage,keys[i],values[i].map(({attachment,...row})=>row),[validateEssenceProfile,validateEssenceLot,validateEssenceDocument,validateEssenceFormula,validateEssenceProductionPlan,validateFinishedStockBatch,validateProductionCostSheet,validateInventoryStocktake][i]);
+        for(let i=0;i<keys.length;i++)writeFallback(storage,keys[i],values[i].map(({attachment,...row})=>row),[validateEssenceProfile,validateEssenceLot,validateEssenceDocument,validateEssenceFormula,validateEssenceProductionPlan,validateFinishedStockBatch,validateProductionCostSheet,validateInventoryStocktake,validateMacerationBatch][i]);
       }catch(error){
         for(let i=0;i<keys.length;i++)try{if(previous[i]===null)storage?.removeItem(keys[i]);else storage?.setItem(keys[i],previous[i]);}catch{}
         throw error;
@@ -519,8 +542,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   async function clear(){
     const db=await openDatabase();
     if(!db){for(const key of Object.values(KEYS))storage?.removeItem(key);return;}
-    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES],"readwrite");
-    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES])tx.objectStore(name).clear();
+    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES,MACERATIONS],"readwrite");
+    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES,MACERATIONS])tx.objectStore(name).clear();
     await transactionFinished(tx);
   }
   return {
@@ -531,7 +554,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     listProductionPlans,getProductionPlan,putProductionPlan,executeProductionPlan,
     listFinishedStock,getFinishedStock,putFinishedStock,recordStockMovement,
     listCostSheets,getCostSheet,putCostSheet,
-    listInventoryStocktakes,putInventoryStocktake,exportSnapshot,restoreSnapshot,
+    listInventoryStocktakes,putInventoryStocktake,listMacerationBatches,getMacerationBatch,putMacerationBatch,exportSnapshot,restoreSnapshot,
     getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
   };
 }
