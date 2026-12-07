@@ -26,6 +26,31 @@ const cash = (v,c) => (c === "NIO" ? "C$" : "$") + new Intl.NumberFormat("es-NI"
 const today = () => new Date().toISOString().slice(0,10);
 const dateText = (v) => v ? new Date(v + "T00:00:00Z").toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "Sin fecha";
 
+function renderWorkflowItem(key, title, hint, markup) {
+  return '<details class="essence-workflow-item" data-essence-accordion="' + key + '">' +
+    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span></summary>' +
+    '<div class="essence-workflow-item-content">' + markup + '</div></details>';
+}
+
+function renderWorkflowCategory(key, title, hint, count, items) {
+  return '<details class="essence-workflow-category" data-essence-accordion="' + key + '">' +
+    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span>' +
+    '<span class="essence-accordion-count">' + count + ' áreas</span></summary>' +
+    '<div class="essence-workflow-category-content">' + items + '</div></details>';
+}
+
+function rememberOpenWorkflowItems(container) {
+  return new Set([...container.querySelectorAll("details[data-essence-accordion][open]")]
+    .map(item => item.dataset.essenceAccordion));
+}
+
+function restoreOpenWorkflowItems(container, openKeys) {
+  for (const item of container.querySelectorAll("details[data-essence-accordion]")) {
+    item.open = openKeys.has(item.dataset.essenceAccordion);
+  }
+}
+
+
 function buildMacerationForProduction(production, intensity, unitsProduced) {
   const families = [...new Set(production.components.map(component =>
     state.essences.find(essence => essence.id === component.essenceId)?.olfactory.family || ""
@@ -62,7 +87,7 @@ function renderDocuments() {
   }).join("") + "</div>";
 }
 function renderBlock05() {
-  if (!state.essences.length) return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">DOCUMENTACIÓN</p><h2>Documentación técnica</h2></div></div><p>Registrá una esencia para vincular fichas técnicas, certificados y documentos del proveedor.</p></section>';
+  if (!state.essences.length) return '<section class="essence-operations-section"><p>Registrá una esencia para asociar documentos técnicos.</p></section>';
   const essenceOptions = state.essences.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.identity.name)+'</option>').join("");
   const lots = state.lots.filter(l=>l.essenceId===state.essences[0].id);
   const lotOptions = lots.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.lotCode||l.id)+' · '+num(l.remainingMl)+' ml</option>').join("");
@@ -140,7 +165,7 @@ function renderFormulaCards() {
   }).join("")+"</div>";
 }
 function renderBlock06() {
-  if(!state.lots.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">CÁLCULO POR VOLUMEN</p><h2>Formulación de esencias</h2></div></div><p>Registrá primero una compra y su lote para disponer de materias primas en el cálculo.</p></section>';
+  if(!state.lots.length)return '<section class="essence-operations-section"><p>Registrá una compra y un lote para habilitar el cálculo.</p></section>';
   const editing=state.formulas.find(x=>x.id===state.editingFormulaId)||null;
   if(!state.rows.length)state.rows=editing?editing.components.map(x=>({lotId:x.lotId,concentrateSharePercent:x.concentrateSharePercent})):[{lotId:state.lots[0].id,concentrateSharePercent:100}];
   return `<section class="essence-operations-section essence-formula-section">
@@ -161,7 +186,7 @@ function renderBlock06() {
 }
 
 function renderBlock07() {
-  if(!state.formulas.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">PLANIFICACIÓN DE PRODUCCIÓN</p><h2>Órdenes de fabricación</h2></div></div><p>Guardá una hoja de formulación para preparar una orden.</p></section>';
+  if(!state.formulas.length)return '<section class="essence-operations-section"><p>Guardá una hoja de formulación para crear una orden.</p></section>';
   return `<section class="essence-operations-section essence-production-section">
     <div class="essence-section-heading"><div><p class="eyebrow">PLANIFICACIÓN</p><h2>Preparar una producción</h2></div></div>
     <p class="essence-research-notice">La orden guarda cantidades previstas; el inventario se descuenta al confirmar la ejecución.</p>
@@ -178,7 +203,7 @@ function renderBlock07() {
   </section>`;
 }
 function renderBlock08() {
-  if(!state.productions.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">EJECUCIÓN Y CONSUMO</p><h2>Registro de fabricación</h2></div></div><p>Prepará una orden para registrar el volumen real y el consumo de cada lote.</p></section>';
+  if(!state.productions.length)return '<section class="essence-operations-section"><p>Prepará una orden para registrar su ejecución y consumo.</p></section>';
   const plans=state.productions.map(p=>{
     const components=p.components.map(c=>{
       const essence=state.essences.find(e=>e.id===c.essenceId),lot=state.lots.find(l=>l.id===c.lotId);
@@ -228,7 +253,7 @@ function renderCostSummary(sheet,stock){
   return '<div class="essence-cost-summary"><div><small>Materias primas reales</small><strong>'+money(calc.materialTotals)+'</strong></div><div><small>Costos directos</small><strong>'+money(calc.directTotals)+'</strong></div><div><small>Empaque total</small><strong>'+money(calc.packagingTotals)+'</strong></div><div><small>Costo total del lote</small><strong>'+money(calc.batchTotals)+'</strong></div></div><div class="essence-table-scroll"><table><thead><tr><th>Presentación</th><th>Stock</th><th>Costo unitario NIO</th><th>Costo unitario USD</th></tr></thead><tbody>'+units+'</tbody></table></div>';
 }
 function renderBlock10(){
-  if(!state.finishedStock.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">COSTOS DE FABRICACIÓN</p><h2>Costos por lote</h2></div></div><p>Registrá producto terminado para calcular costos directos y costos por presentación.</p></section>';
+  if(!state.finishedStock.length)return '<section class="essence-operations-section"><p>Registrá producto terminado para calcular sus costos.</p></section>';
   const cards=state.finishedStock.map(stock=>{
     const production=state.productions.find(p=>p.id===stock.productionId);
     if(!production)return "";
@@ -281,9 +306,34 @@ function downloadInventoryFile(content,fileName,mime){
 }
 
 function paint() {
-  if(!root)return;
-  if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12()+renderBlock13()+renderBlock14()+renderMacerationPanel({productions:state.productions,macerations:state.macerations,error:state.macerationError});
+  if (!root) return;
+  if (!state.rows.length && state.lots.length) state.rows = [{ lotId: state.lots[0].id, concentrateSharePercent: 100 }];
+  const openKeys = rememberOpenWorkflowItems(root);
+  const documentation = renderWorkflowCategory(
+    "documentation", "Documentación", "Fichas técnicas, SDS, IFRA y certificados", 1,
+    renderWorkflowItem("documents", "Documentación técnica", "Guardar y consultar documentos por esencia o lote", renderBlock05())
+  );
+  const production = renderWorkflowCategory(
+    "production", "Fórmulas y producción", "Cálculos, órdenes, fabricación y maceración", 4,
+    renderWorkflowItem("formula", "Hoja de formulación", "Calcular volúmenes y costos en mililitros", renderBlock06()) +
+    renderWorkflowItem("orders", "Preparar una producción", "Crear una orden desde una hoja guardada", renderBlock07()) +
+    renderWorkflowItem("execution", "Registro de fabricación", "Confirmar consumos reales por lote", renderBlock08()) +
+    renderWorkflowItem("maceration", "Seguimiento de maceración", "Evaluar cada fabricación por separado", renderMacerationPanel({ productions: state.productions, macerations: state.macerations, error: state.macerationError }))
+  );
+  const inventory = renderWorkflowCategory(
+    "inventory", "Inventario y costos", "Producto terminado, costeo y existencias", 4,
+    renderWorkflowItem("finished", "Ingreso a inventario", "Registrar las presentaciones obtenidas", renderBlock09()) +
+    renderWorkflowItem("costs", "Costos de fabricación", "Calcular el costo real por lote", renderBlock10()) +
+    renderWorkflowItem("stocktake", "Control de existencias", "Conciliar el conteo físico", renderBlock11()) +
+    renderWorkflowItem("report", "Resumen del inventario", "Consultar cantidades y valoración", renderBlock12())
+  );
+  const control = renderWorkflowCategory(
+    "control", "Control y respaldo", "Copias de seguridad e integridad de datos", 2,
+    renderWorkflowItem("backup", "Respaldo y restauración", "Exportar o recuperar los registros", renderBlock13()) +
+    renderWorkflowItem("audit", "Auditoría del laboratorio", "Revisar vínculos e incidencias", renderBlock14())
+  );
+  root.innerHTML = '<div class="essence-workflow-menu">' + documentation + production + inventory + control + '</div>';
+  restoreOpenWorkflowItems(root, openKeys);
   updatePreview();
 }
 function ensureMounted() {
