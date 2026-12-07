@@ -73,7 +73,7 @@ export function recommendMacerationWindow({
   maxDays = Math.min(42, Math.max(maxDays, minDays + widthAdjustment));
   const approvedHistory = history
     .filter(item => item?.status === "approved" && Array.isArray(item.evaluations))
-    .map(item => item.evaluations.findLast?.(entry => entry.decision === "approved")?.elapsedDays)
+    .map(item => item.evaluations.slice().reverse().find(entry => entry.decision === "approved")?.elapsedDays)
     .filter(value => Number.isInteger(value) && value >= 0 && value <= 365);
   const reasons = [
     "La familia olfativa orienta la ventana inicial; se usa una clasificación amplia y editable.",
@@ -84,7 +84,7 @@ export function recommendMacerationWindow({
   if (approvedHistory.length) {
     const historicalMedian = Math.round(median(approvedHistory));
     minDays = Math.max(7, historicalMedian - 2);
-    maxDays = Math.min(42, Math.max(minDays + 2, historicalMedian + 2));
+    maxDays = Math.min(42, Math.max(minDays + 2, historicalMedian + Math.ceil(widthAdjustment / 2)));
     source = "historical";
     reasons.unshift("Se priorizó la mediana de " + approvedHistory.length + " lote(s) aprobado(s) anteriormente: " + historicalMedian + " días.");
   } else {
@@ -133,6 +133,7 @@ export function validateMacerationBatch(record) {
       evaluatedAt: dateTime(item.evaluatedAt, "Fecha de evaluación"),
       elapsedDays: boundedInteger(item.elapsedDays, "Días transcurridos", 0, 3650),
       decision: item.decision,
+      nextReviewDays: boundedInteger(item.nextReviewDays ?? (item.decision === "approved" ? 0 : 7), "Días hasta la próxima revisión", 0, 60),
       sensoryChanges: clean(item.sensoryChanges, 600, "Cambios sensoriales"),
       notes: clean(item.notes, 1200, "Notas de evaluación", true)
     };
@@ -216,23 +217,27 @@ export function evaluateMacerationBatch(record, {
   decision,
   notes,
   sensoryChanges = "",
+  nextReviewDays = 7,
   evaluatedAt = new Date().toISOString()
 } = {}) {
   const current = validateMacerationBatch(record);
   if (current.status === "approved") throw new Error("Un lote aprobado no puede recibir nuevas evaluaciones.");
   if (!DECISIONS.includes(decision)) throw new Error("Seleccioná una decisión de evaluación válida.");
   const at = dateTime(evaluatedAt, "Fecha de evaluación");
+  const reviewDays = decision === "approved" ? 0 : boundedInteger(nextReviewDays, "Días hasta la próxima revisión", 1, 60);
   const entry = {
     id: makeId("evaluation"),
     evaluatedAt: at,
     elapsedDays: elapsedDays(current.startDate, at),
     decision,
+    nextReviewDays: reviewDays,
     sensoryChanges: clean(sensoryChanges, 600, "Cambios sensoriales"),
     notes: clean(notes, 1200, "Notas de evaluación", true)
   };
   return validateMacerationBatch({
     ...current,
     evaluations: [...current.evaluations, entry],
+    nextEvaluationAt: decision === "approved" ? at : addDays(at, reviewDays),
     status: decision === "approved" ? "approved" : decision === "needs-more-time" ? "needs-more-time" : "evaluating",
     approvedAt: decision === "approved" ? at : null,
     updatedAt: at

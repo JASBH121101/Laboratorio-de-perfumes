@@ -325,6 +325,11 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     const existing=await getMacerationBatch(row.id),duplicate=(await listMacerationBatches()).find(item=>item.productionId===row.productionId&&item.id!==row.id);
     if(duplicate)throw new Error("Esta fabricación ya tiene un seguimiento de maceración. Cada fabricación admite un solo registro.");
     if(existing&&existing.productionId!==row.productionId)throw new Error("No se puede reasignar un seguimiento a otra fabricación.");
+    if(existing){
+      const preserved=(previous,current)=>previous.every(item=>current.some(next=>next.id===item.id&&JSON.stringify(next)===JSON.stringify(item)));
+      if(!preserved(existing.evaluations,row.evaluations)||!preserved(existing.extensions,row.extensions))throw new Error("El historial de evaluaciones y extensiones no se puede eliminar ni modificar.");
+      if(existing.status==="approved"&&row.status!=="approved")throw new Error("Un lote aprobado no puede volver a un estado anterior.");
+    }
     await writeOne(MACERATIONS,KEYS.macerations,row,validateMacerationBatch,"lotes de maceración");return row;
   }
 

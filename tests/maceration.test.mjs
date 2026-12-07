@@ -92,11 +92,13 @@ test("Blocks 4–5: sensory evaluations preserve history and require explicit hu
   });
   assert.equal(evaluating.status, "evaluating");
   assert.equal(evaluating.evaluations.length, 1);
+  assert.equal(evaluating.nextEvaluationAt, "2026-12-21T05:00:00.000Z");
   const approved = evaluateMacerationBatch(evaluating, {
     decision: "approved", notes: "Evaluación sensorial humana satisfactoria.",
     evaluatedAt: "2026-12-21T05:00:00.000Z"
   });
   assert.equal(approved.status, "approved");
+  assert.equal(approved.nextEvaluationAt, approved.approvedAt);
   assert.ok(approved.approvedAt);
   assert.throws(() => evaluateMacerationBatch(approved, {
     decision: "continue", notes: "No debe aceptarse", evaluatedAt: "2026-12-22T05:00:00.000Z"
@@ -139,6 +141,10 @@ test("Blocks 3 and 5: repository links one maceration record to an executed prod
   assert.equal((await repo.listMacerationBatches()).length, 1);
   await assert.rejects(repo.putMacerationBatch({ ...record, id: "duplicate-id" }), /un solo registro/);
   assert.equal((await repo.getMacerationBatch(record.id)).productionId, executed.id);
+  const evaluated=evaluateMacerationBatch(record,{decision:"continue",notes:"Se requiere otra revisión.",evaluatedAt:"2026-12-14T05:00:00.000Z"});
+  await repo.putMacerationBatch(evaluated);
+  await assert.rejects(repo.putMacerationBatch({...evaluated,evaluations:[]}),/no se puede eliminar ni modificar/);
+  assert.equal((await repo.getMacerationBatch(record.id)).evaluations.length,1);
 });
 
 test("Block 5: backups include maceration and accept legacy backups without maceration", async () => {
