@@ -30,7 +30,7 @@ test("Block 03: lot integrity requires an existing essence and an independent fa
  assert.equal(storage.getItem("jb-perfume-lab-essence-lots-v1"),null);
  const {readFile}=await import("node:fs/promises");
  const source=await readFile(new URL("../src/js/features/essences/repository.js",import.meta.url),"utf8");
- assert.match(source,/DB_VERSION=7/); assert.ok(source.includes('createObjectStore(LOTS,{keyPath:"id"})'));
+ assert.match(source,/DB_VERSION=8/); assert.ok(source.includes('createObjectStore(LOTS,{keyPath:"id"})'));
 });
 
 test("Block 04: free public research sanitizes snippets and returns bounded page links",async()=>{

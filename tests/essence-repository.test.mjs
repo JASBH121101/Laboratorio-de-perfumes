@@ -45,6 +45,6 @@ test("catalog uses an independent IndexedDB database and object store", async ()
   assert.match(source, /createObjectStore\(STORE,\s*\{keyPath:"id"\}\)/);
   assert.match(source, /createObjectStore\(DOCUMENTS,\s*\{keyPath:"id"\}\)/);
   assert.match(source, /createObjectStore\(FORMULAS,\s*\{keyPath:"id"\}\)/);
-  assert.match(source, /DB_VERSION=7/);
+  assert.match(source, /DB_VERSION=8/);
   assert.equal(source.includes("jb-virtual-perfume-lab"), false);
 });

@@ -21,7 +21,7 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.ok(index.includes("essences.css"));
   assert.ok(index.includes("essences/controller.js"));
   assert.ok(index.includes("essences/advanced.js"));
-  assert.ok(sw.includes("shell-v59"));
+  assert.ok(sw.includes("shell-v60"));
   assert.ok(sw.includes("features/essences/model.js"));
   assert.ok(sw.includes("features/essences/repository.js"));
   assert.ok(sw.includes("features/essences/panel.js"));
@@ -36,7 +36,7 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.match(repository, /DOCUMENTS/);
   assert.match(repository, /FORMULAS/);
   assert.match(repository, /PRODUCTIONS/);
-  assert.match(repository, /DB_VERSION=7/);
+  assert.match(repository, /DB_VERSION=8/);
   assert.match(repository, /FINISHED_STOCK/);
   assert.match(repository, /COST_SHEETS/);
   assert.match(repository, /jb-perfume-lab-essence-catalog/);
