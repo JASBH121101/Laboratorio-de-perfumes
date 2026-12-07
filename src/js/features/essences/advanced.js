@@ -291,7 +291,7 @@ function ensureMounted() {
   if(!host){root=null;return;}
   let target=host.querySelector("#essence-advanced");
   if(!target){host.insertAdjacentHTML("beforeend",'<div id="essence-advanced"></div>');target=host.querySelector("#essence-advanced");}
-  if(target&&target!==root){root=target;if(!busy){busy=true;void load().catch(e=>{if(root)root.textContent=e.message||"Error al cargar bloques 05–06";}).finally(()=>busy=false);}}
+  if(target&&target!==root){root=target;if(!busy){busy=true;void load().catch(e=>{if(root)root.textContent=e.message||"No se pudo cargar la información del laboratorio.";}).finally(()=>busy=false);}}
 }
 
 app.addEventListener("submit",async(event)=>{
