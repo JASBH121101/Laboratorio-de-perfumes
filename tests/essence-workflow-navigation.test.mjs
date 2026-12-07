@@ -51,4 +51,10 @@ test("form fields use a restrained underline style and menus preserve the curren
   assert.match(css, /\.essence-workflow-item-content/);
   assert.match(css, /font-size: 14px/);
   assert.match(css, /outline: 2px solid rgba\(217,178,124/);
+
+  assert.match(css, /\.essence-workflow-category-content\s*\{[^}]*gap:\s*10px/s);
+  assert.match(css, /\.essence-workflow-item\s*\{[^}]*border:\s*1px solid/s);
+  assert.match(css, /\.essence-workflow-item\s*\{[^}]*border-radius:\s*10px/s);
+  assert.match(css, /\.essence-workflow-item\[open\]\s*>\s*summary/);
+  assert.match(css, /\.essence-workflow-item-content\s*\{[^}]*padding:/s);
 });
