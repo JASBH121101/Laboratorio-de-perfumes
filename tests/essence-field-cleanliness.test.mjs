@@ -27,9 +27,9 @@ test("all essence text fields are free of example placeholders", async () => {
     readFile(new URL("../src/js/features/essences/" + name, import.meta.url), "utf8")
   ));
   for (let i = 0; i < files.length; i++) {
-    assert.doesNotMatch(files[i], /\\bplaceholder\\s*=/i, essenceModules[i] + " still contains a placeholder");
+    assert.doesNotMatch(files[i], /\bplaceholder\s*=/i, essenceModules[i] + " still contains a placeholder");
   }
-  const combined = files.join("\\n");
+  const combined = files.join("\n");
   for (const example of ["Santal 33", "Le Labo", "Prueba amaderada", "JB-2026-001", "https://…"]) {
     assert.ok(!combined.includes(example), "Example text still appears in an essence field: " + example);
   }
