@@ -178,3 +178,90 @@
 .essence-inventory-value{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .essence-inventory-value p{grid-column:1/-1;margin:0}
 @media(max-width:560px){.essence-stocktake-row{grid-template-columns:1fr}.essence-inventory-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.essence-inventory-value{grid-template-columns:1fr}.essence-stocktake-history article{align-items:flex-start}}
+
+
+/* Blocks 13–14: portable backups and cross-module integrity review. */
+.essence-backup-card,
+.essence-audit-card {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border-radius: 16px;
+  background: var(--surface, rgba(255,255,255,.035));
+}
+.essence-backup-details > strong,
+.essence-audit-card h3 {
+  color: var(--text, inherit);
+  font-weight: 650;
+}
+.essence-backup-details p {
+  margin: .45rem 0;
+}
+.essence-file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+#essence-backup-file {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .55rem;
+  border: 1px dashed var(--line, rgba(255,255,255,.2));
+  border-radius: 10px;
+  color: inherit;
+}
+.essence-audit-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+}
+.essence-audit-counts > div {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 12px;
+}
+.essence-audit-counts small {
+  color: var(--muted, #999);
+  overflow-wrap: anywhere;
+}
+.essence-audit-counts strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.essence-audit-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: .45rem;
+}
+.essence-audit-list li {
+  line-height: 1.5;
+}
+.essence-audit-errors {
+  color: var(--danger, #d97777);
+}
+.essence-status-ok {
+  border-color: rgba(56, 161, 105, .35);
+}
+.essence-status-warning {
+  border-color: rgba(217, 119, 6, .4);
+}
+@media (max-width: 640px) {
+  .essence-audit-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .essence-backup-card .essence-form-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .essence-file-button {
+    width: 100%;
+  }
+}
