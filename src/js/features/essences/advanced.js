@@ -5,10 +5,12 @@ import { createEssenceProductionPlan } from "./production-model.js";
 import { createFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
 import { createProductionCostSheet, calculateProductionCostSheet } from "./production-cost-model.js";
 import { createInventoryStocktake, buildInventoryReport, toInventoryCsv } from "./inventory-model.js";
+import { createEssenceBackup, parseEssenceBackup } from "./backup.js";
+import { auditEssenceLab } from "./audit.js";
 
 const app = document.querySelector("#app");
 const repo = createEssenceRepository();
-const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], stocktakes: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", stocktakeError: "", finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
+const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], stocktakes: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", stocktakeError: "", backupError: "", backupBusy: false, finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
 let root = null;
 let busy = false;
 
@@ -243,6 +245,19 @@ function renderBlock12(){
   const rows=report.items.map(item=>'<tr><td>'+esc(item.productName)+'</td><td>'+esc(item.batchCode)+'</td><td>'+num(item.sizeMl)+' ml</td><td>'+item.unitsAvailable+' / '+item.unitsProduced+'</td><td>'+money(item.inventoryValueNIO,"NIO")+'</td><td>'+money(item.inventoryValueUSD,"USD")+'</td></tr>').join("");
   return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 12 · INFORMES</p><h2>Resumen y valoración de inventario</h2><p>Consultá existencias, movimientos y costo registrado del producto disponible.</p></div><span class="essence-step">12 / 14</span></div><div class="essence-inventory-kpis"><div><small>Lotes</small><strong>'+s.batches+'</strong></div><div><small>Unidades disponibles</small><strong>'+s.unitsAvailable+'</strong></div><div><small>Unidades producidas</small><strong>'+s.unitsProduced+'</strong></div><div><small>Ventas registradas</small><strong>'+s.salesUnits+'</strong></div><div><small>Granel restante</small><strong>'+num(s.looseMl)+' ml</strong></div><div><small>Merma registrada</small><strong>'+num(s.shrinkageMl)+' ml</strong></div></div><div class="essence-inventory-value"><div><small>Valor disponible con costeo NIO</small><strong>'+money(s.stockValue.NIO,"NIO")+'</strong></div><div><small>Valor disponible con costeo USD</small><strong>'+money(s.stockValue.USD,"USD")+'</strong></div><p class="essence-storage-note">La valoración solo incluye lotes con ficha de costos guardada. NIO y USD permanecen separados; no se aplica tipo de cambio. Un lote sin costeo aporta C$0 / $0 a esta valoración, pero sigue apareciendo en existencias.</p></div><div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">DETALLE</p><h3>Producto disponible por presentación</h3></div><span class="essence-step">'+report.items.length+'</span></div>'+(rows?'<div class="essence-table-scroll"><table><thead><tr><th>Producto</th><th>Lote</th><th>Presentación</th><th>Stock</th><th>Valor NIO</th><th>Valor USD</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="essence-empty"><strong>Sin existencias registradas.</strong><p>El informe se completará al registrar producto terminado.</p></div>')+'<div class="essence-form-actions"><button type="button" class="essence-primary" data-inventory-export="csv">Exportar CSV</button><button type="button" class="essence-secondary" data-inventory-export="json">Exportar JSON</button></div><p class="essence-storage-note">Informe generado localmente: '+esc(dateText(report.generatedAt.slice(0,10)))+'. El CSV es tabular y el JSON conserva resumen, movimientos y detalle por presentación.</p></section>';
 }
+function renderBlock13(){
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 13 · RESPALDO Y RECUPERACIÓN</p><h2>Respaldo completo del laboratorio</h2><p>Protegé el catálogo, compras, documentos, formulaciones, fabricaciones e inventario en un archivo portátil.</p></div><span class="essence-step">13 / 14</span></div><div class="essence-backup-card"><div class="essence-backup-details"><strong>Incluye los 8 grupos de registros</strong><p>Se exportan perfiles, lotes, documentos y adjuntos, hojas de formulación, órdenes, fabricaciones, producto terminado, costos y conteos físicos. El respaldo se genera en este dispositivo y no se envía a ningún servidor.</p><p class="essence-storage-note">El archivo puede contener documentos privados de proveedores. Guardalo en un lugar seguro. El formato está versionado y valida los vínculos antes de restaurar.</p></div><div class="essence-form-actions"><button type="button" class="essence-primary" data-essence-backup-export '+(state.backupBusy?'disabled':'')+'>Exportar respaldo completo</button><label class="essence-secondary essence-file-button" for="essence-backup-file">Seleccionar respaldo JSON</label><input id="essence-backup-file" type="file" accept=".json,application/json" '+(state.backupBusy?'disabled':'')+'></div><p class="essence-storage-note">La restauración reemplaza todos los registros actuales de este módulo. Primero descargá un respaldo reciente. No se modifica el archivo creativo de 100 puntos.</p>'+(state.backupError?'<p class="essence-error" role="alert">'+esc(state.backupError)+'</p>':'')+'</div></section>';
+}
+function renderBlock14(){
+  const report=auditEssenceLab({essences:state.essences,lots:state.lots,documents:state.documents,formulas:state.formulas,productions:state.productions,finishedStock:state.finishedStock,costSheets:state.costSheets,stocktakes:state.stocktakes});
+  const names={essences:"Esencias",lots:"Lotes",documents:"Documentos",formulas:"Formulaciones",productions:"Órdenes y fabricaciones",finishedStock:"Inventario terminado",costSheets:"Fichas de costos",stocktakes:"Conteos físicos"};
+  const counts=Object.entries(report.counts).map(([key,value])=>'<div><small>'+esc(names[key]||key)+'</small><strong>'+value+'</strong></div>').join("");
+  const issues=report.issues.length?'<ul class="essence-audit-list essence-audit-errors">'+report.issues.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>':'<p class="essence-stock-ok">No se detectaron vínculos rotos ni registros inválidos entre los módulos.</p>';
+  const warnings=report.warnings.length?'<ul class="essence-audit-list">'+report.warnings.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>':'<p class="essence-storage-note">No hay pendientes operativos informativos detectados.</p>';
+  const status=report.status==="consistent"?'<span class="essence-status essence-status-ok">Relaciones consistentes</span>':'<span class="essence-status essence-status-warning">Revisión requerida</span>';
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 14 · INTEGRACIÓN Y CERTIFICACIÓN</p><h2>Auditoría integral del laboratorio</h2><p>Revisión cruzada de registros desde la esencia hasta la fabricación, el producto terminado y su valoración.</p></div><span class="essence-step">14 / 14</span></div><div class="essence-audit-card"><div class="essence-panel-heading"><h3>Estado de integridad</h3>'+status+'</div><div class="essence-audit-counts">'+counts+'</div><div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">VALIDACIÓN</p><h3>Incidencias de integridad</h3></div><span class="essence-step">'+report.issues.length+'</span></div>'+issues+'<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">SEGUIMIENTO</p><h3>Observaciones operativas</h3></div><span class="essence-step">'+report.warnings.length+'</span></div>'+warnings+'<p class="essence-research-notice">'+esc(report.scope)+'</p></div><p class="essence-storage-note">La certificación automatizada verifica reglas de datos y estructura. No sustituye la inspección visual en Chrome Android/PWA instalada ni certifica seguridad química, autenticidad de documentos o desempeño olfativo.</p></section>';
+}
+
 function downloadInventoryFile(content,fileName,mime){
   const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
   anchor.href=url;anchor.download=fileName;document.body.appendChild(anchor);anchor.click();anchor.remove();
@@ -252,7 +267,7 @@ function downloadInventoryFile(content,fileName,mime){
 function paint() {
   if(!root)return;
   if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12();
+  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12()+renderBlock13()+renderBlock14();
   updatePreview();
 }
 function ensureMounted() {
@@ -350,7 +365,25 @@ app.addEventListener("submit",async(event)=>{
   }
 });
 app.addEventListener("input",(event)=>{if(event.target.closest("#essence-formula-form"))updatePreview();});
-app.addEventListener("change",(event)=>{
+app.addEventListener("change",async(event)=>{
+  if(event.target.id==="essence-backup-file"){
+    const file=event.target.files?.[0];if(!file)return;
+    state.backupError="";
+    if(file.size>40*1024*1024){state.backupError="El archivo supera el límite de 40 MB.";paint();event.target.value="";return;}
+    try{
+      const snapshot=parseEssenceBackup(await file.text());
+      const total=Object.values(snapshot).filter(Array.isArray).reduce((sum,rows)=>sum+rows.length,0);
+      if(!window.confirm("Se restaurarán "+total+" registros y se reemplazará todo el contenido actual del módulo de esencias, incluidos sus adjuntos. ¿Ya descargaste un respaldo de los datos actuales y confirmás continuar?"))return;
+      state.backupBusy=true;paint();
+      const result=await repo.restoreSnapshot(snapshot);
+      state.backupError="";
+      await load();
+      window.alert("Respaldo restaurado correctamente. Registros recuperados: "+Object.values(result.counts).reduce((sum,value)=>sum+value,0)+".");
+    }catch(error){state.backupError=error.message||"No se pudo restaurar el respaldo.";paint();}
+    finally{state.backupBusy=false;paint();event.target.value="";}
+    return;
+  }
+
   if(event.target.id==="doc-essence"){
     const lotSelect=root?.querySelector("#doc-lot");if(!lotSelect)return;
     const options=state.lots.filter(l=>l.essenceId===event.target.value).map(l=>'<option value="'+esc(l.id)+'">'+esc(l.lotCode||l.id)+" · "+num(l.remainingMl)+" ml</option>").join("");
@@ -359,6 +392,18 @@ app.addEventListener("change",(event)=>{
   if(event.target.closest("#essence-formula-form"))updatePreview();
 });
 app.addEventListener("click",async(event)=>{
+  const exportBackup=event.target.closest("[data-essence-backup-export]");
+  if(exportBackup){
+    if(state.backupBusy)return;
+    state.backupBusy=true;state.backupError="";paint();
+    try{
+      const snapshot=await repo.exportSnapshot(),backup=await createEssenceBackup(snapshot);
+      const date=new Date().toISOString().slice(0,10);
+      downloadInventoryFile(JSON.stringify(backup,null,2),"jb-perfume-lab-respaldo-"+date+".json","application/json;charset=utf-8");
+    }catch(error){state.backupError=error.message||"No se pudo crear el respaldo.";}
+    finally{state.backupBusy=false;paint();}
+    return;
+  }
   const exportInventory=event.target.closest("[data-inventory-export]");
   if(exportInventory){
     const report=buildInventoryReport({finishedStock:state.finishedStock,costSheets:state.costSheets,productions:state.productions});
