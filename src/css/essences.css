@@ -560,7 +560,7 @@
 .essence-catalog-accordion > summary small,.essence-workflow-category > summary small,
 .essence-workflow-item > summary small {
   color: var(--muted,#a99fa6);
-  font-size: .76rem;
+  font-size: 14px;
   line-height: 1.35;
 }
 .essence-catalog-accordion > summary::after,.essence-workflow-category > summary::after,
@@ -603,7 +603,7 @@
   list-style: none;
 }
 .essence-workflow-item > summary strong { color: var(--text,inherit); font-weight: 650; }
-.essence-workflow-item > summary small { font-size: .74rem; }
+.essence-workflow-item > summary small { font-size: 14px; }
 .essence-workflow-item-content { padding: 0 8px 10px; }
 .essence-workflow-item-content > .essence-operations-section,
 .essence-workflow-item-content > .essence-research-section {
@@ -625,14 +625,14 @@
 .essence-accordion-count {
   flex: 0 0 auto;
   color: var(--accent,#d9b27c);
-  font-size: .74rem;
+  font-size: 14px;
   white-space: nowrap;
 }
 .essence-workflow-empty {
   margin: 0;
   padding: 9px 12px 13px;
   color: var(--muted,#a99fa6);
-  font-size: .84rem;
+  font-size: 14px;
 }
 @media(max-width:700px) {
   .essence-catalog-accordions { grid-template-columns: 1fr; gap: 9px; }
