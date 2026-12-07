@@ -121,11 +121,11 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   }
   async function removeLot(id){
     if((await listDocuments()).some(doc=>doc.lotId===id))throw new Error("No se puede eliminar el lote porque tiene documentos vinculados.");
-    if((await listFormulas()).some(formula=>formula.components.some(component=>component.lotId===id))){
-      throw new Error("No se puede eliminar el lote porque aparece en una hoja de formulación guardada.");
-    }
     if((await listProductionPlans()).some(plan=>plan.components.some(component=>component.lotId===id))){
       throw new Error("No se puede eliminar el lote porque tiene historial de fabricación vinculado.");
+    }
+    if((await listFormulas()).some(formula=>formula.components.some(component=>component.lotId===id))){
+      throw new Error("No se puede eliminar el lote porque aparece en una hoja de formulación guardada.");
     }
     await deleteOne(LOTS,KEYS.lots,id,validateEssenceLot,"lotes");
   }
