@@ -5,7 +5,7 @@ import { renderEssenceCatalogResults, renderEssenceView } from "./panel.js";
 
 const appRoot = document.querySelector("#app");
 const repository = createEssenceRepository();
-const state = { essences: [], editingId: null, query: "", error: "", storageMode: "IndexedDB" };
+const state = { essences: [], editingId: null, showEssenceForm: false, query: "", error: "", storageMode: "IndexedDB" };
 let ready = false;
 let pendingLoad = false;
 
@@ -62,6 +62,7 @@ async function save(event) {
     }, { existing });
     await repository.put(record);
     state.editingId = null;
+    state.showEssenceForm = false;
     state.query = "";
     await refresh();
   } catch (error) { handleError(error); }
@@ -80,6 +81,7 @@ appRoot.addEventListener("click", async (event) => {
   const edit = event.target.closest("[data-edit-essence]");
   if (edit) {
     state.editingId = edit.dataset.editEssence;
+    state.showEssenceForm = true;
     state.error = "";
     render();
     appRoot.querySelector("#essence-name")?.focus();
@@ -98,11 +100,13 @@ appRoot.addEventListener("click", async (event) => {
   }
   if (event.target.closest("[data-new-essence]")) {
     state.editingId = null;
+    state.showEssenceForm = true;
     state.error = "";
     render();
     appRoot.querySelector("#essence-name")?.focus();
   } else if (event.target.closest("[data-cancel-essence]")) {
     state.editingId = null;
+    state.showEssenceForm = false;
     state.error = "";
     render();
   }
