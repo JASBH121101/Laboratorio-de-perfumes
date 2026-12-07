@@ -22,6 +22,7 @@ export function renderEssenceCatalogResults(state = {}) {
     <article class="essence-card">
       <div class="essence-card-head"><div>
         <span class="essence-kicker">${esc(AUDIENCE_LABELS[record.identity.audience] ?? "Sin definir")} · PERFIL BÁSICO</span>
+        <span class="essence-status">Pendiente de investigación</span>
         <h3>${esc(record.identity.name)}</h3>
         <p>${esc(record.identity.supplierName || "Proveedor pendiente")}${record.identity.referencePerfume ? " · Inspiración: " + esc(record.identity.referencePerfume) : ""}</p>
       </div></div>
