@@ -45,7 +45,7 @@ function renderRecord(record, now) {
   return '<article class="essence-maceration-card"><div class="essence-production-head"><div><span class="essence-kicker">LOTE DE MACERACIÓN · ' + escapeHtml(record.batchCode) + '</span><h3>' + escapeHtml(record.productName) + '</h3><p>' + escapeHtml(record.formulaName) + ' · ' + record.concentrationPercent + '% · ' + record.actualOutputMl + ' ml reales</p></div><span class="essence-status">' + statusLabel(record.status) + '</span></div>' +
     '<div class="essence-maceration-metrics"><div><small>Inicio</small><strong>' + dateLabel(record.startDate) + '</strong></div><div><small>Tiempo transcurrido</small><strong>' + days + ' días</strong></div><div><small>Ventana sugerida</small><strong>' + record.recommendation.minimumDays + '–' + record.recommendation.maximumDays + ' días</strong></div><div><small>Próxima revisión</small><strong>' + dateLabel(record.nextEvaluationAt) + '</strong></div></div>' +
     '<p class="essence-storage-note">' + next + ' · Intensidad: ' + intensityLabel(record.intensity) + ' · Complejidad: ' + record.complexity + ' · Unidades: ' + record.unitsProduced + '</p>' +
-    '<div class="essence-maceration-recommendation"><strong>Asesor de maceración · Confianza ' + confidenceLabel(record.recommendation.confidence) + '</strong><ul>' + reasonList + '</ul></div>' +
+    '<details class="essence-maceration-recommendation"><summary>Asesor · Confianza ' + confidenceLabel(record.recommendation.confidence) + '</summary><ul>' + reasonList + '</ul></details>' +
     evaluations + extensionHistory + evaluationForm + extensionForm + '</article>';
 }
 
