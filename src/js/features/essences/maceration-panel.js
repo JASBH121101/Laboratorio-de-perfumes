@@ -53,7 +53,7 @@ export function renderMacerationPanel({ productions = [], macerations = [], erro
   const linked = new Set(macerations.map(item => item.productionId));
   const untracked = productions.filter(item => item.status === "executed" && !linked.has(item.id));
   const items = macerations.slice().sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate));
-  return '<section class="essence-operations-section essence-production-section essence-maceration-section"><div class="essence-section-heading"><div><p class="eyebrow">FASE NUEVA · MACERACIÓN · BLOQUES 1–6</p><h2>Asesor y control de maceración por lote</h2></div><span class="essence-step">' + items.length + ' lotes</span></div>' +
+  return '<section class="essence-operations-section essence-production-section essence-maceration-section"><div class="essence-section-heading"><div><p class="eyebrow">MACERACIÓN Y EVALUACIÓN SENSORIAL</p><h2>Seguimiento de maceración por lote</h2></div><span class="essence-step">' + items.length + ' lotes</span></div>' +
     (error ? '<p class="essence-error" role="alert">' + escapeHtml(error) + '</p>' : "") +
     '<p class="essence-research-notice">Ventana orientativa. Solo una evaluación sensorial humana aprueba el lote; prevalecen las fichas técnicas y datos de estabilidad.</p>' +
     (untracked.length ? '<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">FABRICACIONES ANTERIORES</p><h3>Iniciar seguimiento pendiente</h3></div><span class="essence-step">' + untracked.length + '</span></div><div class="essence-production-list">' + untracked.map(renderUntracked).join("") + '</div>' : "") +

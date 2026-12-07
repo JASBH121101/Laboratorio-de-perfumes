@@ -44,7 +44,7 @@ export function renderEssenceCatalogResults(state = {}) {
   `).join("");
   const empty = state.essences?.length
     ? '<div class="essence-empty"><strong>No hay coincidencias.</strong><p>Probá con otro nombre, proveedor o acorde.</p></div>'
-    : '<div class="essence-empty"><strong>Tu catálogo aún está vacío.</strong><p>Registrá tu primera esencia. Los datos se guardan en este dispositivo y podrás completar su investigación en los siguientes bloques.</p></div>';
+    : '<div class="essence-empty"><strong>Tu catálogo aún está vacío.</strong><p>Registrá tu primera esencia. Los datos se guardan en este dispositivo. Después podrás registrar compras, documentos y fuentes para completar el perfil.</p></div>';
   return '<div class="essence-results-meta"><span>' + records.length + (records.length === 1 ? " esencia" : " esencias") + '</span><span>Datos locales · sin cuenta</span></div><div class="essence-list">' + (cards || empty) + "</div>";
 }
 
@@ -56,7 +56,7 @@ export function renderEssenceView(state = {}) {
   return `
     <div id="essence-root">
       <section class="page-intro essence-page-intro">
-        <p class="eyebrow">JB PERFUME LAB · BLOQUES 01–02</p>
+        <p class="eyebrow">CATÁLOGO DE MATERIAS PRIMAS</p>
         <h1>Catálogo de <em>esencias</em></h1>
         <p>Registrá materias primas y su perfil olfativo.</p>
       </section>
@@ -65,7 +65,7 @@ export function renderEssenceView(state = {}) {
       <div class="essence-workspace">
         <section class="essence-form-panel">
           <div class="essence-panel-heading"><div><p class="eyebrow">${editing ? "EDITAR REGISTRO" : "NUEVA MATERIA PRIMA"}</p>
-            <h2>${editing ? "Actualizar esencia" : "Registrar esencia"}</h2></div><span class="essence-step">02 / 14</span></div>
+            <h2>${editing ? "Actualizar esencia" : "Registrar esencia"}</h2></div></div>
           <form id="essence-form">
             <label for="essence-name">Nombre de la esencia <span>*</span></label>
             <input id="essence-name" name="name" type="text" maxlength="90" required value="${esc(identity.name)}" placeholder="Ej. Santal 33">
