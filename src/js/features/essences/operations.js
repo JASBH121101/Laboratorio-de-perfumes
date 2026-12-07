@@ -60,7 +60,7 @@ function renderLots() {
   const parts = [
     '<section class="essence-operations-section">',
     '<div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 03 · COMPRAS E INVENTARIO</p>',
-    "<h2>Compras y lotes individuales</h2><p>Cada compra queda vinculada a una esencia y conserva su propio saldo.</p></div>",
+    "<h2>Compras y lotes</h2></div>",
     '<span class="essence-step">03 / 14</span></div>',
     '<div class="essence-lot-workspace"><form id="essence-lot-form" class="essence-form-panel">',
     "<h3>", editing ? "Editar lote" : "Registrar compra", "</h3>",
@@ -81,18 +81,20 @@ function renderLots() {
     '<select id="lot-currency" name="currency"><option value="NIO" ',
     (editing?.currency ?? "NIO") === "NIO" ? "selected" : "", '>Córdobas (C$)</option><option value="USD" ',
     editing?.currency === "USD" ? "selected" : "", '>Dólares ($)</option></select></div></div>',
+    '<details class="essence-optional-fields"><summary>Datos adicionales</summary>',
     '<label for="lot-supplier">Proveedor</label><input id="lot-supplier" name="supplierName" maxlength="100" value="',
     escapeHtml(editing?.supplierName ?? ""), '">',
     '<label for="lot-notes">Notas</label><textarea id="lot-notes" name="notes" rows="2" maxlength="600">',
     escapeHtml(editing?.notes ?? ""), "</textarea>",
+    "</details>",
     '<div class="essence-form-actions"><button class="essence-primary" type="submit">',
     editing ? "Guardar cambios" : "＋ Registrar lote", "</button>",
     editing ? '<button type="button" class="essence-secondary" data-lot-cancel>Cancelar</button>' : "",
     "</div></form>",
     '<div class="essence-catalog-panel"><h3>Lotes registrados · ', state.lots.length, "</h3>",
-    cards || '<div class="essence-empty"><strong>No hay compras registradas.</strong><p>Registrá cada adquisición en un lote separado.</p></div>',
+    cards || '<div class="essence-empty"><strong>Sin compras registradas.</strong></div>',
     "</div></div>",
-    '<p class="essence-storage-note">El costo por ml se calcula a partir del costo total y la cantidad comprada. El saldo no se descuenta todavía durante la formulación.</p>',
+    
     "</section>"
   ];
   return parts.join("");

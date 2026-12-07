@@ -1,7 +1,7 @@
 export const ESSENCE_BACKUP_APP_ID = "jb-perfume-lab-essence-backup";
 export const ESSENCE_BACKUP_SCHEMA_VERSION = 1;
 export const ESSENCE_BACKUP_MAX_TEXT_BYTES = 40 * 1024 * 1024;
-const COLLECTIONS = ["essences","lots","documents","formulas","productions","finishedStock","costSheets","stocktakes"];
+const COLLECTIONS = ["essences","lots","documents","formulas","productions","finishedStock","costSheets","stocktakes","macerations"];
 const MAX_RECORDS = 20000;
 
 function assertArray(value,label){
@@ -32,7 +32,7 @@ export async function createEssenceBackup(snapshot,{now=new Date().toISOString()
   const data={};
   let attachmentBytes=0;
   for(const name of COLLECTIONS){
-    const rows=assertArray(snapshot[name],name);
+    const rows=assertArray(snapshot[name] ?? (name==="macerations" ? [] : undefined),name);
     if(name!=="documents"){data[name]=rows;continue;}
     data.documents=await Promise.all(rows.map(async item=>{
       const {attachment,...record}=item;
@@ -67,7 +67,7 @@ export function parseEssenceBackup(source){
   iso(backup.exportedAt);
   if(!backup.data||typeof backup.data!=="object"||Array.isArray(backup.data))throw new Error("El respaldo no contiene datos de laboratorio.");
   const data={};
-  for(const name of COLLECTIONS)data[name]=assertArray(backup.data[name],name);
+  for(const name of COLLECTIONS)data[name]=assertArray(backup.data[name] ?? (name==="macerations" ? [] : undefined),name);
   let attachmentBytes=0;
   data.documents=data.documents.map(item=>{
     if(!item||typeof item!=="object"||!item.record||typeof item.record!=="object")throw new Error("Un documento del respaldo está incompleto.");

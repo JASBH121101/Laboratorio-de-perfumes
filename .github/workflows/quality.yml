@@ -39,6 +39,8 @@ jobs:
           node --check src/js/features/essences/formula-model.js
           node --check src/js/features/essences/advanced.js
           node --check src/js/features/essences/production-model.js
+          node --check src/js/features/essences/maceration-model.js
+          node --check src/js/features/essences/maceration-panel.js
           node --check src/js/features/essences/finished-stock-model.js
           node --check src/js/features/essences/production-cost-model.js
           node --check src/js/features/essences/inventory-model.js
