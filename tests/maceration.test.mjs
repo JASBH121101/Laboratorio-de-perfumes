@@ -166,5 +166,5 @@ test("Block 6: invalid concentration, extension and empty sensory evaluation are
   const record = makeRecord();
   assert.throws(() => validateMacerationBatch({ ...record, concentrationPercent: 0 }), /concentración/);
   assert.throws(() => extendMacerationBatch(record, { addedDays: 0, reason: "Sin motivo" }), /entero entre 1 y 60/);
-  assert.throws(() => evaluateMacerationBatch(record, { decision: "approved", notes: "" }), /Observaciones de evaluación es obligatorio/);
+  assert.throws(() => evaluateMacerationBatch(record, { decision: "approved", notes: "" }), /Notas de evaluación es obligatorio/);
 });
