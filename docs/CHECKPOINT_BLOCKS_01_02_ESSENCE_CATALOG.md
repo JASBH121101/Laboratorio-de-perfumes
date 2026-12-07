@@ -1,10 +1,11 @@
 # Checkpoint — Nueva etapa JB Perfume Lab · Bloques 01–02
 
-Estado: implementación en rama de funcionalidad; CI pendiente y validación visual Android pendiente.
+Estado: implementación en rama de funcionalidad; CI aprobado; validación visual Android pendiente.
 
 Repositorio: JASBH121101/Laboratorio-de-perfumes  
 Rama: feature/new-blocks-01-02-essence-catalog  
 Base de trabajo: 7b97b4884ae4c699f28bcba4dffdfbb242264938
+Último commit funcional: 1bbb8f3ba19d474597a58342270526205bf257a1
 
 ## Bloque 01 — Modelo de datos y contratos
 - Perfil canónico de esencia con identidad, proveedor, perfume de referencia, público objetivo y perfil olfativo.
@@ -32,8 +33,10 @@ Base de trabajo: 7b97b4884ae4c699f28bcba4dffdfbb242264938
 
 ## Validación
 - Pruebas unitarias nuevas: modelo/perfiles/lotes, repositorio local y renderizado seguro.
-- CI pendiente en esta rama.
-- node --check agregado al workflow para los tres módulos.
+- GitHub Actions #47737131684: SUCCESS; 322/322 pruebas aprobadas, 0 fallidas.
+- Sintaxis de los cuatro módulos del navegador: PASS.
+- Validador de estructura y PWA: PASS.
+- node --check agregado al workflow para los cuatro módulos nuevos.
 - npm run validate ampliado para archivos, ruta, vista y precarga offline.
 - Revisión visual Chrome Android y PWA instalada pendiente de aceptación física.
 
