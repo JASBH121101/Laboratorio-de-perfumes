@@ -1,44 +1,263 @@
 import { createEssenceLot, validateEssenceProfile } from "./model.js";
 import { createEssenceRepository } from "./repository.js";
 import { searchFreeEssenceSources } from "./research.js";
-const rootApp=document.querySelector("#app"),repo=createEssenceRepository();
-const state={essences:[],lots:[],editingLot:null,results:[],query:"",loading:false,error:"",chosen:null};
-let mounted=null,busy=false;
-const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=v=>new Intl.NumberFormat("es-NI",{maximumFractionDigits:4}).format(Number(v)||0);
-const cash=(v,c)=> (c==="NIO"?"C$":"$")+new Intl.NumberFormat("es-NI",{minimumFractionDigits:2,maximumFractionDigits:4}).format(Number(v)||0);
-const dateISO=v=>String(v??"").slice(0,10);
-const dateLabel=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"Fecha pendiente":d.toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});};
-async function refresh(){const values=await Promise.all([repo.list(),repo.listLots()]);state.essences=values[0];state.lots=values[1];paint();}
-function lotUI(){
- const options=state.essences.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.identity.name)+"</option>").join("");
- const lot=state.lots.find(x=>x.id===state.editingLot);
- const selected=lot?.essenceId??state.essences[0]?.id??"";
- const selectedOptions=state.essences.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?"selected":"")+'>'+esc(x.identity.name)+"</option>").join("");
- const cards=state.lots.map(x=>{const e=state.essences.find(y=>y.id===x.essenceId);return '<article class="essence-lot-card"><div class="essence-lot-card-head"><div><span class="essence-kicker">LOTE INDIVIDUAL</span><h3>'+esc(e?.identity.name??"Esencia no disponible")+"</h3><p>"+esc(x.lotCode||"Sin código")+" · "+esc(dateLabel(x.purchasedAt))+'</p></div><span class="essence-status">'+fmt(x.remainingMl)+" ml disponibles</span></div>"+'<div class="essence-lot-facts"><div><small>Comprado</small><strong>'+fmt(x.quantityMl)+" ml</strong></div><div><small>Costo total</small><strong>"+cash(x.purchaseCost,x.currency)+"</strong></div><div><small>Costo por ml</small><strong>"+cash(x.purchaseCost/x.quantityMl,x.currency)+"</strong></div><div><small>Proveedor</small><strong>'+esc(x.supplierName||"Sin registrar")+"</strong></div></div>"+(x.notes?'<p class="essence-description">'+esc(x.notes)+"</p>":"")+'<div class="essence-card-actions"><button type="button" data-lot-edit="'+esc(x.id)+'">Editar lote</button><button type="button" class="essence-delete" data-lot-remove="'+esc(x.id)+'">Eliminar</button></div></article>';}).join("");
- return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 03 · COMPRAS E INVENTARIO</p><h2>Compras y lotes individuales</h2><p>Cada compra queda vinculada a una esencia y conserva su propio saldo.</p></div><span class="essence-step">03 / 14</span></div><div class="essence-lot-workspace"><form id="essence-lot-form" class="essence-form-panel"><div class="essence-panel-heading"><h3>'+(lot?"Editar lote":"Registrar compra")+"</h3></div>"+'<label for="lot-essence">Esencia <span>*</span></label><select id="lot-essence" name="essenceId" required>'+selectedOptions+"</select>"+'<label for="lot-code">Código de lote</label><input id="lot-code" name="lotCode" maxlength="60" value="'+esc(lot?.lotCode??"")+'">'+ '<label for="lot-date">Fecha de compra <span>*</span></label><input id="lot-date" name="purchasedAt" type="date" required value="'+esc(dateISO(lot?.purchasedAt??new Date().toISOString()))+'">'+ '<div class="essence-input-grid"><div><label for="lot-quantity">Cantidad comprada (ml) <span>*</span></label><input id="lot-quantity" name="quantityMl" type="number" min="0.001" step="0.001" required value="'+esc(lot?.quantityMl??"")+'"></div><div><label for="lot-remaining">Saldo actual (ml) <span>*</span></label><input id="lot-remaining" name="remainingMl" type="number" min="0" step="0.001" required value="'+esc(lot?.remainingMl??"")+'"></div></div>'+ '<div class="essence-input-grid"><div><label for="lot-cost">Costo de compra <span>*</span></label><input id="lot-cost" name="purchaseCost" type="number" min="0" step="0.01" required value="'+esc(lot?.purchaseCost??"")+'"></div><div><label for="lot-currency">Moneda</label><select id="lot-currency" name="currency"><option value="NIO" '+((lot?.currency??"NIO")==="NIO"?"selected":"")+'>Córdobas (C$)</option><option value="USD" '+(lot?.currency==="USD"?"selected":"")+'>Dólares ($)</option></select></div></div>'+ '<label for="lot-supplier">Proveedor</label><input id="lot-supplier" name="supplierName" maxlength="100" value="'+esc(lot?.supplierName??"")+'"><label for="lot-notes">Notas</label><textarea id="lot-notes" name="notes" rows="2" maxlength="600">'+esc(lot?.notes??"")+'</textarea><div class="essence-form-actions"><button class="essence-primary" type="submit">'+(lot?"Guardar cambios":"＋ Registrar lote")+"</button>"+(lot?'<button type="button" class="essence-secondary" data-lot-cancel>Cancelar</button>':"")+"</div></form>"+'<div class="essence-catalog-panel"><h3>Lotes registrados · '+state.lots.length+"</h3>"+(cards||'<div class="essence-empty"><strong>No hay compras registradas.</strong><p>Registrá cada adquisición en un lote separado.</p></div>')+"</div></div>"+'<p class="essence-storage-note">El costo por ml se calcula como costo total / cantidad comprada. El saldo no se descuenta aún durante la formulación.</p></section>';
+
+const app = document.querySelector("#app");
+const repository = createEssenceRepository();
+const state = { essences: [], lots: [], editingLot: null, results: [], query: "", loading: false, error: "", chosen: null };
+let mountedRoot = null;
+let loadingRecords = false;
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[character]));
+const formatNumber = (value) => new Intl.NumberFormat("es-NI", { maximumFractionDigits: 4 }).format(Number(value) || 0);
+const formatMoney = (value, currency) => (currency === "NIO" ? "C$" : "$") +
+  new Intl.NumberFormat("es-NI", { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(value) || 0);
+const formatDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Fecha pendiente" :
+    date.toLocaleDateString("es-NI", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+
+async function loadRecords() {
+  const [essences, lots] = await Promise.all([repository.list(), repository.listLots()]);
+  state.essences = essences;
+  state.lots = lots;
+  paint();
 }
-function researchUI(){
- const opts=state.essences.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.identity.name)+"</option>").join("");
- const chosen=state.chosen;
- const results=state.results.map((x,i)=>'<article class="essence-research-item"><div><strong>'+esc(x.title)+"</strong><p>"+esc(x.snippet||"Sin resumen disponible.")+'</p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Abrir fuente</a></div><button type="button" data-research-select="'+i+'">Seleccionar fuente</button></article>').join("");
- const resultArea=state.loading?'<p role="status">Buscando fuentes gratuitas…</p>':state.error?'<p class="essence-error" role="alert">'+esc(state.error)+"</p>":results||'<p class="essence-muted">La búsqueda requiere conexión a internet.</p>';
- const target=chosen?.essenceId??state.essences[0]?.id??"";
- return '<section class="essence-research-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 04 · FUENTES GRATUITAS</p><h2>Investigación y actualización manual</h2><p>Consultá fuentes públicas y elegí manualmente qué registrar.</p></div><span class="essence-step">04 / 14</span></div>"+'<p class="essence-research-notice">La búsqueda consulta Wikipedia sin clave ni costo. Es una fuente informativa, no una ficha IFRA ni un certificado de proveedor o de seguridad. Los resultados no modifican notas automáticamente.</p><div class="essence-research-workspace"><form id="essence-research-form" class="essence-form-panel"><label for="research-essence">Esencia</label><select name="essenceId" id="research-essence" required>'+opts+"</select>"+'<label for="research-query">Búsqueda</label><input name="query" id="research-query" maxlength="180" required value="'+esc(state.query)+'" placeholder="Esencia, proveedor o perfume"><div class="essence-form-actions"><button class="essence-primary" type="submit">Buscar fuentes gratuitas</button></div></form><div class="essence-catalog-panel"><h3>Resultados encontrados</h3>'+resultArea+"</div></div>"+'<form id="essence-provenance-form" class="essence-form-panel"><h3>Actualizar procedencia manualmente</h3><label for="prov-essence">Esencia</label><select name="essenceId" id="prov-essence" required>'+state.essences.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===target?"selected":"")+">"+esc(x.identity.name)+"</option>").join("")+"</select>"+'<label for="prov-type">Tipo de fuente</label><select name="sourceType" id="prov-type"><option value="research">Investigación gratuita</option><option value="supplier">Proveedor</option><option value="manual">Registro manual</option></select>'+ '<label for="prov-name">Nombre de fuente</label><input name="sourceName" id="prov-name" maxlength="120" required value="'+esc(chosen?.title??"")+'"><label for="prov-url">URL</label><input name="sourceUrl" id="prov-url" type="url" maxlength="500" required value="'+esc(chosen?.url??"")+'"><label for="prov-status">Estado</label><select name="status" id="prov-status"><option value="pending">Pendiente</option><option value="researched">Revisada manualmente</option><option value="supplier-verified">Verificada por proveedor</option></select><div class="essence-form-actions"><button class="essence-primary" type="submit">Guardar procedencia revisada</button></div></form></section>';
+
+function renderLotCard(lot) {
+  const essence = state.essences.find((item) => item.id === lot.essenceId);
+  const parts = [
+    '<article class="essence-lot-card">',
+    '<div class="essence-lot-card-head"><div><span class="essence-kicker">LOTE INDIVIDUAL</span>',
+    "<h3>", escapeHtml(essence?.identity.name ?? "Esencia no disponible"), "</h3>",
+    "<p>", escapeHtml(lot.lotCode || "Sin código"), " · ", escapeHtml(formatDate(lot.purchasedAt)), "</p></div>",
+    '<span class="essence-status">', formatNumber(lot.remainingMl), " ml disponibles</span></div>",
+    '<div class="essence-lot-facts">',
+    "<div><small>Comprado</small><strong>", formatNumber(lot.quantityMl), " ml</strong></div>",
+    "<div><small>Costo total</small><strong>", formatMoney(lot.purchaseCost, lot.currency), "</strong></div>",
+    "<div><small>Costo por ml</small><strong>", formatMoney(lot.purchaseCost / lot.quantityMl, lot.currency), "</strong></div>",
+    "<div><small>Proveedor</small><strong>", escapeHtml(lot.supplierName || "Sin registrar"), "</strong></div>",
+    "</div>",
+    lot.notes ? '<p class="essence-description">' + escapeHtml(lot.notes) + "</p>" : "",
+    '<div class="essence-card-actions"><button type="button" data-lot-edit="' + escapeHtml(lot.id) + '">Editar lote</button>',
+    '<button type="button" class="essence-delete" data-lot-remove="' + escapeHtml(lot.id) + '">Eliminar</button></div>',
+    "</article>"
+  ];
+  return parts.join("");
 }
-function paint(){const host=mounted?.querySelector("#essence-operations");if(host)host.innerHTML=state.essences.length?lotUI()+researchUI():'<section class="essence-operations-section"><h2>Bloques 03–04</h2><p>Primero registrá una esencia en el catálogo para poder asociar compras o investigar sus fuentes.</p></section>';}
-async function attach(root){if(!root||root===mounted)return;mounted=root;root.insertAdjacentHTML("beforeend",'<div id="essence-operations"></div>');if(busy)return;busy=true;try{const [e,l]=await Promise.all([repo.list(),repo.listLots()]);state.essences=e;state.lots=l;paint();}catch(err){const host=mounted?.querySelector("#essence-operations");if(host)host.textContent=err.message||"No se pudo cargar compras e investigación.";}finally{busy=false;}}
-rootApp.addEventListener("submit",async ev=>{
- if(ev.target.id==="essence-lot-form"){ev.preventDefault();if(!ev.target.reportValidity())return;const d=new FormData(ev.target),old=state.lots.find(x=>x.id===state.editingLot);try{const lot=createEssenceLot({essenceId:d.get("essenceId"),lotCode:d.get("lotCode"),purchasedAt:d.get("purchasedAt"),quantityMl:Number(d.get("quantityMl")),remainingMl:Number(d.get("remainingMl")),purchaseCost:Number(d.get("purchaseCost")),currency:d.get("currency"),supplierName:d.get("supplierName"),notes:d.get("notes")},{existing:old});await repo.putLot(lot);state.editingLot=null;const [e,l]=await Promise.all([repo.list(),repo.listLots()]);state.essences=e;state.lots=l;paint();}catch(err){window.alert(err.message||"No se pudo guardar el lote.");}}
- else if(ev.target.id==="essence-research-form"){ev.preventDefault();if(!ev.target.reportValidity())return;const d=new FormData(ev.target),essence=state.essences.find(x=>x.id===d.get("essenceId"));state.query=String(d.get("query")||"").trim();if(!essence)return;state.loading=true;state.error="";paint();try{const response=await searchFreeEssenceSources(state.query,{limit:5});state.results=response.results;state.chosen={essenceId:essence.id,status:"pending"};}catch(err){state.results=[];state.error=err.message||"La búsqueda falló.";}finally{state.loading=false;paint();}}
- else if(ev.target.id==="essence-provenance-form"){ev.preventDefault();if(!ev.target.reportValidity())return;const d=new FormData(ev.target);try{const old=await repo.get(String(d.get("essenceId")));if(!old)throw new Error("La esencia seleccionada ya no existe.");const status=String(d.get("status")),type=String(d.get("sourceType"));if(status==="supplier-verified"&&type!=="supplier")throw new Error("Solo una fuente de proveedor puede marcarse verificada por proveedor.");const updated=validateEssenceProfile({...old,provenance:{status,sourceType:type,sourceName:d.get("sourceName"),sourceUrl:d.get("sourceUrl"),verifiedAt:status==="pending"?null:new Date().toISOString()},updatedAt:new Date().toISOString()});await repo.put(updated);state.chosen=null;window.alert("Procedencia guardada. Revisá y actualizá manualmente las notas y los demás datos del perfil.");const [e,l]=await Promise.all([repo.list(),repo.listLots()]);state.essences=e;state.lots=l;paint();}catch(err){window.alert(err.message||"No se pudo guardar la procedencia.");}}
+
+function renderLots() {
+  const editing = state.lots.find((lot) => lot.id === state.editingLot) ?? null;
+  const selectedId = editing?.essenceId ?? state.essences[0]?.id ?? "";
+  const essenceOptions = state.essences.map((item) =>
+    '<option value="' + escapeHtml(item.id) + '" ' + (item.id === selectedId ? "selected" : "") + ">" +
+    escapeHtml(item.identity.name) + "</option>"
+  ).join("");
+  const cards = state.lots.map(renderLotCard).join("");
+  const parts = [
+    '<section class="essence-operations-section">',
+    '<div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 03 · COMPRAS E INVENTARIO</p>',
+    "<h2>Compras y lotes individuales</h2><p>Cada compra queda vinculada a una esencia y conserva su propio saldo.</p></div>",
+    '<span class="essence-step">03 / 14</span></div>',
+    '<div class="essence-lot-workspace"><form id="essence-lot-form" class="essence-form-panel">',
+    "<h3>", editing ? "Editar lote" : "Registrar compra", "</h3>",
+    '<label for="lot-essence">Esencia <span>*</span></label><select id="lot-essence" name="essenceId" required>',
+    essenceOptions, "</select>",
+    '<label for="lot-code">Código de lote</label><input id="lot-code" name="lotCode" maxlength="60" value="',
+    escapeHtml(editing?.lotCode ?? ""), '">',
+    '<label for="lot-date">Fecha de compra <span>*</span></label><input id="lot-date" name="purchasedAt" type="date" required value="',
+    escapeHtml(String(editing?.purchasedAt ?? new Date().toISOString()).slice(0, 10)), '">',
+    '<div class="essence-input-grid"><div><label for="lot-quantity">Cantidad comprada (ml) <span>*</span></label>',
+    '<input id="lot-quantity" name="quantityMl" type="number" min="0.001" step="0.001" required value="',
+    escapeHtml(editing?.quantityMl ?? ""), '"></div><div><label for="lot-remaining">Saldo actual (ml) <span>*</span></label>',
+    '<input id="lot-remaining" name="remainingMl" type="number" min="0" step="0.001" required value="',
+    escapeHtml(editing?.remainingMl ?? ""), '"></div></div>',
+    '<div class="essence-input-grid"><div><label for="lot-cost">Costo de compra <span>*</span></label>',
+    '<input id="lot-cost" name="purchaseCost" type="number" min="0" step="0.01" required value="',
+    escapeHtml(editing?.purchaseCost ?? ""), '"></div><div><label for="lot-currency">Moneda</label>',
+    '<select id="lot-currency" name="currency"><option value="NIO" ',
+    (editing?.currency ?? "NIO") === "NIO" ? "selected" : "", '>Córdobas (C$)</option><option value="USD" ',
+    editing?.currency === "USD" ? "selected" : "", '>Dólares ($)</option></select></div></div>',
+    '<label for="lot-supplier">Proveedor</label><input id="lot-supplier" name="supplierName" maxlength="100" value="',
+    escapeHtml(editing?.supplierName ?? ""), '">',
+    '<label for="lot-notes">Notas</label><textarea id="lot-notes" name="notes" rows="2" maxlength="600">',
+    escapeHtml(editing?.notes ?? ""), "</textarea>",
+    '<div class="essence-form-actions"><button class="essence-primary" type="submit">',
+    editing ? "Guardar cambios" : "＋ Registrar lote", "</button>",
+    editing ? '<button type="button" class="essence-secondary" data-lot-cancel>Cancelar</button>' : "",
+    "</div></form>",
+    '<div class="essence-catalog-panel"><h3>Lotes registrados · ', state.lots.length, "</h3>",
+    cards || '<div class="essence-empty"><strong>No hay compras registradas.</strong><p>Registrá cada adquisición en un lote separado.</p></div>',
+    "</div></div>",
+    '<p class="essence-storage-note">El costo por ml se calcula a partir del costo total y la cantidad comprada. El saldo no se descuenta todavía durante la formulación.</p>',
+    "</section>"
+  ];
+  return parts.join("");
+}
+
+function renderResearch() {
+  const options = state.essences.map((item) =>
+    '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.identity.name) + "</option>"
+  ).join("");
+  const resultMarkup = state.results.map((item, index) => [
+    '<article class="essence-research-item"><div><strong>', escapeHtml(item.title), "</strong><p>",
+    escapeHtml(item.snippet || "Sin resumen disponible."), '</p><a href="', escapeHtml(item.url),
+    '" target="_blank" rel="noopener noreferrer">Abrir fuente</a></div><button type="button" data-research-select="',
+    index, '">Seleccionar fuente</button></article>'
+  ].join("")).join("");
+  const results = state.loading ? '<p role="status">Buscando fuentes gratuitas…</p>' :
+    state.error ? '<p class="essence-error" role="alert">' + escapeHtml(state.error) + "</p>" :
+    resultMarkup || '<p class="essence-muted">La búsqueda requiere conexión a internet.</p>';
+  const chosenId = state.chosen?.essenceId ?? state.essences[0]?.id ?? "";
+  const targetOptions = state.essences.map((item) =>
+    '<option value="' + escapeHtml(item.id) + '" ' + (item.id === chosenId ? "selected" : "") + ">" +
+    escapeHtml(item.identity.name) + "</option>"
+  ).join("");
+  const sourceName = state.chosen?.title ?? "";
+  const sourceUrl = state.chosen?.url ?? "";
+  return [
+    '<section class="essence-research-section"><div class="essence-section-heading"><div>',
+    '<p class="eyebrow">BLOQUE 04 · FUENTES GRATUITAS</p><h2>Investigación y actualización manual</h2>',
+    "<p>Consultá fuentes públicas y elegí manualmente qué registrar.</p></div>",
+    '<span class="essence-step">04 / 14</span></div>',
+    '<p class="essence-research-notice">La búsqueda consulta Wikipedia sin clave ni costo. Es una fuente informativa, no una ficha IFRA ni un certificado de proveedor o de seguridad. Los resultados no modifican notas automáticamente.</p>',
+    '<div class="essence-research-workspace"><form id="essence-research-form" class="essence-form-panel">',
+    '<label for="research-essence">Esencia</label><select name="essenceId" id="research-essence" required>',
+    options, "</select>", '<label for="research-query">Búsqueda</label><input name="query" id="research-query" maxlength="180" required value="',
+    escapeHtml(state.query), '" placeholder="Esencia, proveedor o perfume">',
+    '<div class="essence-form-actions"><button class="essence-primary" type="submit">Buscar fuentes gratuitas</button></div></form>',
+    '<div class="essence-catalog-panel"><h3>Resultados encontrados</h3>', results, "</div></div>",
+    '<form id="essence-provenance-form" class="essence-form-panel"><h3>Actualizar procedencia manualmente</h3>',
+    '<label for="prov-essence">Esencia</label><select name="essenceId" id="prov-essence" required>', targetOptions, "</select>",
+    '<label for="prov-type">Tipo de fuente</label><select name="sourceType" id="prov-type">',
+    '<option value="research">Investigación gratuita</option><option value="supplier">Proveedor</option><option value="manual">Registro manual</option></select>',
+    '<label for="prov-name">Nombre de fuente</label><input name="sourceName" id="prov-name" maxlength="120" required value="',
+    escapeHtml(sourceName), '">',
+    '<label for="prov-url">URL</label><input name="sourceUrl" id="prov-url" type="url" maxlength="500" required value="',
+    escapeHtml(sourceUrl), '" placeholder="https://…">',
+    '<label for="prov-status">Estado</label><select name="status" id="prov-status">',
+    '<option value="pending">Pendiente</option><option value="researched">Revisada manualmente</option>',
+    '<option value="supplier-verified">Verificada por proveedor</option></select>',
+    '<div class="essence-form-actions"><button class="essence-primary" type="submit">Guardar procedencia</button></div></form></section>'
+  ].join("");
+}
+
+function paint() {
+  const host = mountedRoot?.querySelector("#essence-operations");
+  if (!host) return;
+  host.innerHTML = state.essences.length ?
+    renderLots() + renderResearch() :
+    '<section class="essence-operations-section"><h2>Bloques 03–04</h2><p>Primero registrá una esencia para poder asociar compras o buscar fuentes.</p></section>';
+}
+
+async function attach(root) {
+  if (!root || root === mountedRoot) return;
+  mountedRoot = root;
+  root.insertAdjacentHTML("beforeend", '<div id="essence-operations"></div>');
+  if (loadingRecords) return;
+  loadingRecords = true;
+  try { await loadRecords(); }
+  catch (error) {
+    const host = mountedRoot?.querySelector("#essence-operations");
+    if (host) host.textContent = error instanceof Error ? error.message : "No se pudo cargar compras e investigación.";
+  } finally { loadingRecords = false; }
+}
+
+app.addEventListener("submit", async (event) => {
+  if (event.target.id === "essence-lot-form") {
+    event.preventDefault();
+    if (!event.target.reportValidity()) return;
+    const data = new FormData(event.target);
+    const existing = state.lots.find((lot) => lot.id === state.editingLot) ?? null;
+    try {
+      const lot = createEssenceLot({
+        essenceId: data.get("essenceId"), lotCode: data.get("lotCode"), purchasedAt: data.get("purchasedAt"),
+        quantityMl: Number(data.get("quantityMl")), remainingMl: Number(data.get("remainingMl")),
+        purchaseCost: Number(data.get("purchaseCost")), currency: data.get("currency"),
+        supplierName: data.get("supplierName"), notes: data.get("notes")
+      }, { existing });
+      await repository.putLot(lot);
+      state.editingLot = null;
+      await loadRecords();
+    } catch (error) { window.alert(error instanceof Error ? error.message : "No se pudo guardar el lote."); }
+  } else if (event.target.id === "essence-research-form") {
+    event.preventDefault();
+    if (!event.target.reportValidity()) return;
+    const data = new FormData(event.target);
+    const essence = state.essences.find((item) => item.id === data.get("essenceId"));
+    state.query = String(data.get("query") ?? "").trim();
+    if (!essence) return;
+    state.loading = true;
+    state.error = "";
+    paint();
+    try {
+      const response = await searchFreeEssenceSources(state.query, { limit: 5 });
+      state.results = response.results;
+      state.chosen = { essenceId: essence.id, status: "pending" };
+    } catch (error) {
+      state.results = [];
+      state.error = error instanceof Error ? error.message : "La búsqueda gratuita falló.";
+    } finally { state.loading = false; paint(); }
+  } else if (event.target.id === "essence-provenance-form") {
+    event.preventDefault();
+    if (!event.target.reportValidity()) return;
+    const data = new FormData(event.target);
+    try {
+      const existing = await repository.get(String(data.get("essenceId")));
+      if (!existing) throw new Error("La esencia seleccionada ya no existe.");
+      const status = String(data.get("status"));
+      const sourceType = String(data.get("sourceType"));
+      if (status === "supplier-verified" && sourceType !== "supplier") {
+        throw new Error("Solo una fuente de proveedor puede marcarse como verificada por proveedor.");
+      }
+      const updated = validateEssenceProfile({
+        ...existing,
+        provenance: {
+          status, sourceType, sourceName: data.get("sourceName"), sourceUrl: data.get("sourceUrl"),
+          verifiedAt: status === "pending" ? null : new Date().toISOString()
+        },
+        updatedAt: new Date().toISOString()
+      });
+      await repository.put(updated);
+      state.chosen = null;
+      await loadRecords();
+      window.alert("Procedencia guardada. Revisá manualmente las notas y los demás datos del perfil.");
+    } catch (error) { window.alert(error instanceof Error ? error.message : "No se pudo guardar la procedencia."); }
+  }
 });
-rootApp.addEventListener("click",async ev=>{
- const edit=ev.target.closest("[data-lot-edit]");if(edit){state.editingLot=edit.dataset.lotEdit;paint();return;}
- const cancel=ev.target.closest("[data-lot-cancel]");if(cancel){state.editingLot=null;paint();return;}
- const remove=ev.target.closest("[data-lot-remove]");if(remove){const lot=state.lots.find(x=>x.id===remove.dataset.lotRemove);if(!lot||!window.confirm("¿Eliminar este lote?"))return;await repo.removeLot(lot.id);state.editingLot=null;const [e,l]=await Promise.all([repo.list(),repo.listLots()]);state.essences=e;state.lots=l;paint();return;}
- const select=ev.target.closest("[data-research-select]");if(select){const item=state.results[Number(select.dataset.researchSelect)],form=rootApp.querySelector("#essence-research-form"),d=form?new FormData(form):null;if(item&&d){state.chosen={essenceId:String(d.get("essenceId")),title:item.title,url:item.url,status:"pending"};paint();const name=rootApp.querySelector("#prov-name");if(name)name.focus();}}
+
+app.addEventListener("click", async (event) => {
+  const edit = event.target.closest("[data-lot-edit]");
+  if (edit) { state.editingLot = edit.dataset.lotEdit; paint(); return; }
+  if (event.target.closest("[data-lot-cancel]")) { state.editingLot = null; paint(); return; }
+  const remove = event.target.closest("[data-lot-remove]");
+  if (remove) {
+    const lot = state.lots.find((item) => item.id === remove.dataset.lotRemove);
+    if (!lot || !window.confirm("¿Eliminar este lote?")) return;
+    try { await repository.removeLot(lot.id); state.editingLot = null; await loadRecords(); }
+    catch (error) { window.alert(error instanceof Error ? error.message : "No se pudo eliminar el lote."); }
+    return;
+  }
+  const select = event.target.closest("[data-research-select]");
+  if (select) {
+    const item = state.results[Number(select.dataset.researchSelect)];
+    const form = app.querySelector("#essence-research-form");
+    const data = form ? new FormData(form) : null;
+    if (item && data) {
+      state.chosen = { essenceId: String(data.get("essenceId")), title: item.title, url: item.url, status: "pending" };
+      paint();
+      app.querySelector("#prov-name")?.focus();
+    }
+  }
 });
-const observer=new MutationObserver(()=>{const root=rootApp.querySelector("#essence-root");if(root&&root!==mounted)void attach(root);if(!root)mounted=null;});
-observer.observe(rootApp,{childList:true,subtree:true});
-if(rootApp.querySelector("#essence-root"))void attach(rootApp.querySelector("#essence-root"));
+
+const observer = new MutationObserver(() => {
+  const root = app.querySelector("#essence-root");
+  if (root && root !== mountedRoot) void attach(root);
+  if (!root) mountedRoot = null;
+});
+observer.observe(app, { childList: true, subtree: true });
+if (app.querySelector("#essence-root")) void attach(app.querySelector("#essence-root"));
