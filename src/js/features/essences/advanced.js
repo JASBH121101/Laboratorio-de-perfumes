@@ -241,7 +241,52 @@ function ensureMounted() {
 }
 
 app.addEventListener("submit",async(event)=>{
-  if(event.target.id==="essence-production-plan-form"){
+  if(event.target.matches("[data-finished-stock-form]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const data=new FormData(form),production=state.productions.find(p=>p.id===form.dataset.productionId);
+      if(!production)throw new Error("No se encontró la fabricación ejecutada.");
+      const packagings=readFinishedRows(form);
+      if(!packagings.length)throw new Error("Registrá al menos una presentación con unidades envasadas.");
+      const batch=createFinishedStockBatch(production,{packagings,shrinkageMl:Number(data.get("shrinkageMl")||0)});
+      await repo.putFinishedStock(batch);state.finishedStockError="";await load();
+    }catch(error){state.finishedStockError=error.message||"No se pudo registrar el producto terminado.";paint();}
+  } else if(event.target.matches("[data-stock-movement]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const data=new FormData(form);
+      await repo.recordStockMovement(form.dataset.stockId,{
+        packagingId:data.get("packagingId"),type:data.get("type"),
+        quantity:Number(data.get("quantity")),notes:data.get("notes")||""
+      });
+      state.stockMovementError="";await load();
+    }catch(error){state.stockMovementError=error.message||"No se pudo registrar el movimiento.";paint();}
+  } else if(event.target.matches("[data-production-cost-form]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const production=state.productions.find(p=>p.id===form.dataset.productionId);
+      const stock=state.finishedStock.find(item=>item.id===form.dataset.stockId);
+      if(!production||!stock)throw new Error("No se encontró la fabricación o el inventario asociado.");
+      const data=new FormData(form);
+      const directCosts=[
+        ["labor","Mano de obra"],["utilities","Servicios / energía"],
+        ["transport","Transporte"],["other","Otros"]
+      ].map(([category,description])=>({
+        id:"direct-"+production.id+"-"+category,category,description,
+        amount:Number(data.get(category+"Amount")||0),currency:data.get(category+"Currency")||"NIO"
+      })).filter(item=>item.amount>0);
+      const packagingCosts=[...form.querySelectorAll("[data-packaging-id][name='packCost']")].map(input=>{
+        const packagingId=input.dataset.packagingId;
+        const currencySelect=form.querySelector("select[name='packCurrency'][data-packaging-id='"+CSS.escape(packagingId)+"']");
+        return {packagingId,unitCost:Number(input.value||0),currency:currencySelect?.value||"NIO"};
+      });
+      const existing=state.costSheets.find(item=>item.productionId===production.id)||null;
+      const sheet=createProductionCostSheet(production,stock,{
+        directCosts,packagingCosts,notes:data.get("notes")||""
+      },{existing});
+      await repo.putCostSheet(sheet);state.costError="";await load();
+    }catch(error){state.costError=error.message||"No se pudo guardar la ficha de costos.";paint();}
+  } else if(event.target.id==="essence-production-plan-form"){
     event.preventDefault();const form=event.target;if(!form.reportValidity())return;
     try{
       const data=new FormData(form),formula=state.formulas.find(item=>item.id===data.get("formulaId"));
@@ -280,6 +325,25 @@ app.addEventListener("change",(event)=>{
   if(event.target.closest("#essence-formula-form"))updatePreview();
 });
 app.addEventListener("click",async(event)=>{
+  const addFinishedRow=event.target.closest("[data-finished-row-add]");
+  if(addFinishedRow){
+    const productionId=addFinishedRow.dataset.finishedRowAdd,form=root?.querySelector('[data-finished-stock-form][data-production-id="'+CSS.escape(productionId)+'"]');
+    if(!form)return;
+    const data=new FormData(form),sizes=data.getAll("sizeMl"),units=data.getAll("units");
+    const rows=sizes.map((sizeMl,i)=>({sizeMl:Number(sizeMl),units:Number(units[i])}));
+    if(rows.length>=20){window.alert("Se admiten hasta 20 presentaciones por lote.");return;}
+    rows.push({sizeMl:100,units:0});state.finishedRowsByProduction[productionId]=rows;paint();return;
+  }
+  const removeFinishedRow=event.target.closest("[data-finished-row-remove]");
+  if(removeFinishedRow){
+    const productionId=removeFinishedRow.dataset.production,form=root?.querySelector('[data-finished-stock-form][data-production-id="'+CSS.escape(productionId)+'"]');
+    if(!form)return;
+    const data=new FormData(form),sizes=data.getAll("sizeMl"),units=data.getAll("units");
+    const rows=sizes.map((sizeMl,i)=>({sizeMl:Number(sizeMl),units:Number(units[i])}));
+    rows.splice(Number(removeFinishedRow.dataset.finishedRowRemove),1);
+    if(!rows.length)rows.push({sizeMl:30,units:0});
+    state.finishedRowsByProduction[productionId]=rows;paint();return;
+  }
   if(event.target.closest("[data-row-add]")){
     const form=root?.querySelector("#essence-formula-form");if(form){const d=new FormData(form);state.rows=d.getAll("lotId").map((id,i)=>({lotId:String(id),concentrateSharePercent:Number(d.getAll("concentrateSharePercent")[i])}));}
     if(state.rows.length>=30){window.alert("La hoja admite hasta 30 materias primas.");return;}

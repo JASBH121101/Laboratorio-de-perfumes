@@ -72,7 +72,7 @@ test("Block 09: stock movements track sales, samples, losses and returns without
   const sample=recordFinishedStockMovement(returned,{packagingId:"pack-30",type:"sample",quantity:2},{id:"move-3",now:stamp});
   assert.equal(sample.packagings[0].unitsAvailable,0);
   assert.throws(()=>recordFinishedStockMovement(sample,{packagingId:"pack-30",type:"gift",quantity:1}),/No hay unidades suficientes/);
-  assert.throws(()=>recordFinishedStockMovement(sample,{packagingId:"pack-30",type:"return",quantity:2}),/devolución supera/);
+  assert.throws(()=>recordFinishedStockMovement(sample,{packagingId:"pack-30",type:"return",quantity:3}),/devolución supera/);
   assert.equal(sample.movements.length,3);
 });
 

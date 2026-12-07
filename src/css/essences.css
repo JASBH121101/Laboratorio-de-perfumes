@@ -130,3 +130,34 @@
 .essence-production-card form>textarea{width:100%;padding:10px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:9px;background:var(--surface-2,rgba(0,0,0,.12));color:var(--text,inherit)}
 .essence-production-card .essence-storage-note{margin:12px 0}
 @media(max-width:680px){.essence-production-head{flex-direction:column}.essence-production-consumption{grid-template-columns:1fr}.essence-production-card{padding:14px}}
+
+/* JB Perfume Lab — Blocks 09–10: finished stock and batch costing */
+.essence-finished-rows,.essence-finished-lines,.essence-finished-history,.essence-cost-result{display:grid;gap:12px;margin:14px 0}
+.essence-finished-row,.essence-finished-line,.essence-cost-input{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding:12px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:12px}
+.essence-finished-row label,.essence-finished-line form label,.essence-cost-input label,.essence-finished-shrinkage-label,.essence-cost-notes-label{display:grid;gap:5px;font-size:.78rem;font-weight:600}
+.essence-finished-row input,.essence-finished-line input,.essence-finished-line select,.essence-cost-input input,.essence-cost-input select,.essence-finished-shrinkage-label input,.essence-cost-notes-label textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:9px;background:var(--input,rgba(0,0,0,.12));color:var(--text,inherit);font:inherit;font-size:.85rem}
+.essence-finished-line{grid-template-columns:minmax(100px,.6fr) minmax(0,2fr)}
+.essence-finished-line>div{align-self:center}
+.essence-finished-line strong,.essence-finished-line small{display:block}
+.essence-finished-line small,.essence-finished-line-meta{margin-top:4px;color:var(--muted,#a99fa6);font-size:.74rem}
+.essence-finished-line form{display:grid;grid-template-columns:minmax(90px,1fr) minmax(70px,.65fr) auto;gap:8px;align-items:end}
+.essence-finished-line form button{min-height:40px;padding:8px 11px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:9px;background:transparent;color:var(--accent,#c9a777);font:inherit;font-size:.78rem}
+.essence-finished-line-meta{grid-column:1/-1}
+.essence-finished-history{padding:12px;border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.essence-finished-history p{margin:5px 0;color:var(--muted,#a99fa6);font-size:.75rem}
+.essence-finished-shrinkage-label{max-width:260px;margin-top:14px}
+.essence-cost-input{grid-template-columns:minmax(0,1fr) minmax(110px,.6fr)}
+.essence-cost-input>strong{grid-column:1/-1;font-size:.82rem}
+.essence-cost-input label small{color:var(--muted,#a99fa6);font-weight:400}
+.essence-cost-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.essence-cost-summary>div{display:grid;gap:5px;padding:12px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:11px}
+.essence-cost-summary small{color:var(--muted,#a99fa6);font-size:.73rem}
+.essence-cost-summary strong{font-size:.92rem;overflow-wrap:anywhere}
+.essence-cost-notes-label{margin-top:12px}
+.essence-production-card form h4,.essence-cost-result h4{margin:16px 0 8px;font-size:.9rem}
+[data-theme="light"] .essence-production-card{background:#fff}
+@media(max-width:680px){
+  .essence-finished-row,.essence-finished-line,.essence-cost-input{grid-template-columns:1fr}
+  .essence-finished-line form{grid-template-columns:1fr}
+  .essence-cost-summary{grid-template-columns:1fr}
+}
