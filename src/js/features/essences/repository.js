@@ -429,6 +429,82 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     return {stocktake:record,finishedStock:updated};
   }
 
+  function uniqueRecords(rows,label){
+    const ids=new Set();
+    for(const row of rows){if(ids.has(row.id))throw new Error("El respaldo contiene identificadores duplicados en "+label+".");ids.add(row.id);}
+    return rows;
+  }
+  async function exportSnapshot(){
+    const [essences,lots,formulas,productions,finishedStock,costSheets,stocktakes]=await Promise.all([
+      list(),listLots(),listFormulas(),listProductionPlans(),listFinishedStock(),listCostSheets(),listInventoryStocktakes()
+    ]);
+    const db=await openDatabase();
+    let documents;
+    if(!db)documents=readFallback(storage,KEYS.documents,validateEssenceDocument,"documentos");
+    else{
+      const tx=db.transaction(DOCUMENTS,"readonly"),finished=transactionFinished(tx);
+      documents=await requestResult(tx.objectStore(DOCUMENTS).getAll());await finished;
+    }
+    return {schemaVersion:1,essences,lots,documents:documents.map(row=>({...validateEssenceDocument(row),attachment:row.attachment??null})),formulas,productions,finishedStock,costSheets,stocktakes};
+  }
+  async function restoreSnapshot(snapshot){
+    if(!snapshot||typeof snapshot!=="object"||snapshot.schemaVersion!==1)throw new Error("La estructura del respaldo no es compatible.");
+    const data=snapshot;
+    const rows={
+      essences:uniqueRecords((data.essences??[]).map(validateEssenceProfile),"esencias"),
+      lots:uniqueRecords((data.lots??[]).map(validateEssenceLot),"lotes"),
+      documents:uniqueRecords((data.documents??[]).map(item=>{
+        const record=validateEssenceDocument(item.record??item),attachment=item.attachment??null;
+        if(record.fileName&&!attachment)throw new Error("El respaldo no contiene el adjunto "+record.fileName+".");
+        if(attachment){
+          const file=validateDocumentAttachment(attachment);
+          if(file.fileName!==record.fileName||file.fileType!==record.fileType||file.fileSize!==record.fileSize)throw new Error("El adjunto de "+record.title+" no coincide con sus metadatos.");
+          return {...record,attachment};
+        }
+        return {...record,attachment:null};
+      }),"documentos"),
+      formulas:uniqueRecords((data.formulas??[]).map(validateEssenceFormula),"hojas de formulación"),
+      productions:uniqueRecords((data.productions??[]).map(validateEssenceProductionPlan),"órdenes de fabricación"),
+      finishedStock:uniqueRecords((data.finishedStock??[]).map(validateFinishedStockBatch),"inventario terminado"),
+      costSheets:uniqueRecords((data.costSheets??[]).map(validateProductionCostSheet),"fichas de costos"),
+      stocktakes:uniqueRecords((data.stocktakes??[]).map(validateInventoryStocktake),"conteos físicos")
+    };
+    const ids=key=>new Set(rows[key].map(row=>row.id));
+    const essenceIds=ids("essences"),lotMap=new Map(rows.lots.map(row=>[row.id,row])),formulaIds=ids("formulas");
+    const productionMap=new Map(rows.productions.map(row=>[row.id,row])),stockMap=new Map(rows.finishedStock.map(row=>[row.id,row]));
+    for(const lot of rows.lots)if(!essenceIds.has(lot.essenceId))throw new Error("El lote "+lot.id+" apunta a una esencia inexistente.");
+    for(const doc of rows.documents)if(!essenceIds.has(doc.essenceId)||(doc.lotId&&lotMap.get(doc.lotId)?.essenceId!==doc.essenceId))throw new Error("El documento "+doc.id+" contiene un vínculo de esencia/lote inválido.");
+    for(const formula of rows.formulas)for(const item of formula.components){if(lotMap.get(item.lotId)?.essenceId!==item.essenceId)throw new Error("La hoja "+formula.id+" contiene un lote que no corresponde a su esencia.");}
+    for(const plan of rows.productions){
+      if(!formulaIds.has(plan.formulaId))throw new Error("La orden "+plan.id+" apunta a una hoja de formulación inexistente.");
+      for(const item of plan.components)if(lotMap.get(item.lotId)?.essenceId!==item.essenceId)throw new Error("La orden "+plan.id+" contiene un lote/ esencia incompatible.");
+    }
+    for(const stock of rows.finishedStock){const production=productionMap.get(stock.productionId);if(!production||production.status!=="executed"||production.actualOutputMl!==stock.actualOutputMl)throw new Error("El inventario "+stock.id+" no corresponde a una fabricación ejecutada.");}
+    for(const sheet of rows.costSheets){const production=productionMap.get(sheet.productionId),stock=stockMap.get(sheet.stockBatchId);if(!production||production.status!=="executed"||!stock||stock.productionId!==production.id)throw new Error("La ficha de costos "+sheet.id+" tiene vínculos de fabricación/inventario inválidos.");}
+    for(const count of rows.stocktakes)if(!stockMap.has(count.stockBatchId))throw new Error("El conteo "+count.id+" apunta a un lote de inventario inexistente.");
+    const db=await openDatabase();
+    const stores=[STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES];
+    const values=[rows.essences,rows.lots,rows.documents,rows.formulas,rows.productions,rows.finishedStock,rows.costSheets,rows.stocktakes];
+    if(!db){
+      if(rows.documents.some(row=>row.attachment))throw new Error("Los adjuntos requieren IndexedDB; no se puede restaurar este respaldo en modo localStorage.");
+      const keys=Object.values(KEYS),previous=keys.map(key=>storage?.getItem(key)??null);
+      try{
+        for(let i=0;i<keys.length;i++)writeFallback(storage,keys[i],values[i].map(({attachment,...row})=>row),[validateEssenceProfile,validateEssenceLot,validateEssenceDocument,validateEssenceFormula,validateEssenceProductionPlan,validateFinishedStockBatch,validateProductionCostSheet,validateInventoryStocktake][i]);
+      }catch(error){
+        for(let i=0;i<keys.length;i++)try{if(previous[i]===null)storage?.removeItem(keys[i]);else storage?.setItem(keys[i],previous[i]);}catch{}
+        throw error;
+      }
+      return {counts:Object.fromEntries(Object.keys(rows).map(key=>[key,rows[key].length])),storageMode:"localStorage"};
+    }
+    const tx=db.transaction(stores,"readwrite"),finished=transactionFinished(tx);
+    for(let i=0;i<stores.length;i++){
+      const store=tx.objectStore(stores[i]);store.clear();
+      for(const row of values[i])store.put(row);
+    }
+    await finished;
+    return {counts:Object.fromEntries(Object.keys(rows).map(key=>[key,rows[key].length])),storageMode:"IndexedDB"};
+  }
+
   async function removeEssence(id){
     if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar una esencia porque tiene lotes asociados.");
     if((await listDocuments()).some(doc=>doc.essenceId===id))throw new Error("No se puede eliminar una esencia porque tiene documentos asociados.");
@@ -455,7 +531,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     listProductionPlans,getProductionPlan,putProductionPlan,executeProductionPlan,
     listFinishedStock,getFinishedStock,putFinishedStock,recordStockMovement,
     listCostSheets,getCostSheet,putCostSheet,
-    listInventoryStocktakes,putInventoryStocktake,
+    listInventoryStocktakes,putInventoryStocktake,exportSnapshot,restoreSnapshot,
     getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
   };
 }
