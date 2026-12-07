@@ -4,10 +4,11 @@ import { createEssenceFormula, calculateEssenceFormula } from "./formula-model.j
 import { createEssenceProductionPlan } from "./production-model.js";
 import { createFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
 import { createProductionCostSheet, calculateProductionCostSheet } from "./production-cost-model.js";
+import { createInventoryStocktake, buildInventoryReport, toInventoryCsv } from "./inventory-model.js";
 
 const app = document.querySelector("#app");
 const repo = createEssenceRepository();
-const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
+const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], stocktakes: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", stocktakeError: "", finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
 let root = null;
 let busy = false;
 
@@ -22,8 +23,8 @@ const today = () => new Date().toISOString().slice(0,10);
 const dateText = (v) => v ? new Date(v + "T00:00:00Z").toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "Sin fecha";
 
 async function load() {
-  const [essences,lots,documents,formulas,productions,finishedStock,costSheets] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans(),repo.listFinishedStock(),repo.listCostSheets()]);
-  Object.assign(state,{essences,lots,documents,formulas,productions,finishedStock,costSheets,storageMode:repo.getStorageMode()});
+  const [essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans(),repo.listFinishedStock(),repo.listCostSheets(),repo.listInventoryStocktakes()]);
+  Object.assign(state,{essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes,storageMode:repo.getStorageMode()});
   paint();
 }
 function renderDocuments() {
@@ -194,7 +195,7 @@ function renderFinishedStockCard(batch){
     const returned=batch.movements.filter(m=>m.packagingId===p.id&&m.type==="return").reduce((s,m)=>s+m.quantity,0);
     return '<div class="essence-finished-line"><div><strong>'+num(p.sizeMl)+' ml</strong><small>'+p.unitsAvailable+' disponibles de '+p.unitsProduced+' envasadas</small></div><form data-stock-movement data-stock-id="'+esc(batch.id)+'"><input type="hidden" name="packagingId" value="'+esc(p.id)+'"><label>Movimiento<select name="type"><option value="sale">Venta</option><option value="sample">Muestra</option><option value="gift">Regalo</option><option value="damage">Daño / pérdida</option><option value="return">Devolución</option></select></label><label>Unidades<input type="number" name="quantity" min="1" step="1" max="1000000" value="1" required></label><button type="submit">Registrar</button></form><small class="essence-finished-line-meta">Salidas: '+out+' · Devoluciones: '+returned+'</small></div>';
   }).join("");
-  const history=batch.movements.length?'<div class="essence-finished-history"><strong>Últimos movimientos</strong>'+batch.movements.slice(-5).reverse().map(m=>'<p>'+esc(({sale:"Venta",sample:"Muestra",gift:"Regalo",damage:"Daño / pérdida",return:"Devolución"}[m.type]||m.type))+' · '+m.quantity+' ud. · '+esc(dateText(m.movedAt.slice(0,10)))+(m.notes?' · '+esc(m.notes):"")+'</p>').join("")+'</div>':"";
+  const history=batch.movements.length?'<div class="essence-finished-history"><strong>Últimos movimientos</strong>'+batch.movements.slice(-5).reverse().map(m=>'<p>'+esc(({sale:"Venta",sample:"Muestra",gift:"Regalo",damage:"Daño / pérdida",return:"Devolución",adjustment_in:"Ajuste de entrada",adjustment_out:"Ajuste de salida"}[m.type]||m.type))+' · '+m.quantity+' ud. · '+esc(dateText(m.movedAt.slice(0,10)))+(m.notes?' · '+esc(m.notes):"")+'</p>').join("")+'</div>':"";
   return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">INVENTARIO TERMINADO</span><h3>'+esc(batch.productName)+'</h3><p>'+esc(batch.batchCode)+'</p></div><span class="essence-status">Registrado</span></div><div class="essence-document-meta"><span>Producido: '+num(batch.actualOutputMl)+' ml</span><span>Envasado: '+num(batch.packagedMl)+' ml</span><span>Merma: '+num(batch.shrinkageMl)+' ml</span><span>Granel restante: '+num(batch.looseMl)+' ml</span></div><div class="essence-finished-lines">'+lines+'</div>'+history+'</article>';
 }
 function renderBlock09(){
@@ -226,10 +227,32 @@ function renderBlock10(){
   return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 10 · COSTEO Y VALORACIÓN</p><h2>Costos reales por lote</h2><p>Calculá el costo total y el costo unitario de cada presentación.</p></div><span class="essence-step">10 / 14</span></div><p class="essence-research-notice">El costo de materias primas se calcula con el consumo real de la fabricación y el costo por ml registrado al crear la orden. Podés añadir mano de obra, servicios, transporte, otros costos y empaque por unidad. NIO y USD se mantienen separados, sin conversión ni precio de venta sugerido.</p>'+(state.costError?'<p class="essence-error" role="alert">'+esc(state.costError)+'</p>':"")+'<div class="essence-production-list">'+cards+'</div></section>';
 }
 
+
+function renderBlock11(){
+  const cards=state.finishedStock.map(batch=>{
+    const forms=batch.packagings.map(item=>'<div class="essence-stocktake-row"><div><strong>'+num(item.sizeMl)+' ml</strong><small>Saldo en sistema: '+item.unitsAvailable+' unidades</small></div><label>Conteo físico<input type="number" min="0" max="1000000" step="1" name="countedUnits" data-count-packaging="'+esc(item.id)+'" value="'+item.unitsAvailable+'" required></label></div>').join("");
+    const last=state.stocktakes.find(item=>item.stockBatchId===batch.id);
+    return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">BLOQUE 11 · CONTEO FÍSICO</span><h3>'+esc(batch.productName)+'</h3><p>'+esc(batch.batchCode)+'</p></div><span class="essence-status">'+batch.packagings.reduce((sum,item)=>sum+item.unitsAvailable,0)+' unidades</span></div><form data-inventory-stocktake-form data-stock-id="'+esc(batch.id)+'"><div class="essence-stocktake-list">'+forms+'</div><label>Observaciones del conteo <small>Opcional</small><textarea name="notes" maxlength="500" rows="2" placeholder="Ej. Conteo de estantería y revisión de devoluciones"></textarea></label><p class="essence-storage-note">Las diferencias generan movimientos de ajuste identificados. El historial de ventas, muestras, regalos, daños y devoluciones no se elimina.</p><div class="essence-form-actions"><button class="essence-primary" type="submit">Guardar conteo y conciliar</button></div></form>'+(last?'<p class="essence-storage-note">Último conteo: '+esc(dateText(last.createdAt.slice(0,10)))+' · Diferencia neta: '+(last.netVariance>0?"+":"")+last.netVariance+' unidades</p>':"")+'</article>';
+  }).join("");
+  const history=state.stocktakes.length?'<div class="essence-stocktake-history">'+state.stocktakes.slice(0,30).map(item=>'<article><div><strong>'+esc(item.productName)+' · '+esc(item.batchCode)+'</strong><small>'+esc(dateText(item.createdAt.slice(0,10)))+' · '+item.lines.length+' presentaciones</small></div><span class="essence-status">'+(item.netVariance>0?"+":"")+item.netVariance+' ud.</span></article>').join("")+'</div>':'<div class="essence-empty"><strong>Sin conteos físicos todavía.</strong><p>Los recuentos conciliados quedarán registrados aquí.</p></div>';
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 11 · CONTROL FÍSICO</p><h2>Conteo y conciliación de existencias</h2><p>Compará las unidades reales con el saldo registrado por presentación.</p></div><span class="essence-step">11 / 14</span></div><p class="essence-research-notice">Cada conteo conserva el saldo anterior, las unidades físicas y su diferencia. Cuando hay faltantes o sobrantes, se registran ajustes de salida o entrada como nuevos movimientos de inventario. Un conteo que parte de datos desactualizados se rechaza.</p>'+(state.stocktakeError?'<p class="essence-error" role="alert">'+esc(state.stocktakeError)+'</p>':"")+(cards?'<div class="essence-production-list">'+cards+'</div>':'<div class="essence-empty"><strong>No hay lotes para contar.</strong><p>Primero ingresá una fabricación al inventario en el Bloque 09.</p></div>')+'<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">AUDITORÍA LOCAL</p><h3>Historial de conteos</h3></div><span class="essence-step">'+state.stocktakes.length+'</span></div>'+history+'</section>';
+}
+function renderBlock12(){
+  const report=buildInventoryReport({finishedStock:state.finishedStock,costSheets:state.costSheets,productions:state.productions}),s=report.summary;
+  const money=(value,code)=>(code==="NIO"?"C$":"$")+new Intl.NumberFormat("es-NI",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
+  const rows=report.items.map(item=>'<tr><td>'+esc(item.productName)+'</td><td>'+esc(item.batchCode)+'</td><td>'+num(item.sizeMl)+' ml</td><td>'+item.unitsAvailable+' / '+item.unitsProduced+'</td><td>'+money(item.inventoryValueNIO,"NIO")+'</td><td>'+money(item.inventoryValueUSD,"USD")+'</td></tr>').join("");
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 12 · INFORMES</p><h2>Resumen y valoración de inventario</h2><p>Consultá existencias, movimientos y costo registrado del producto disponible.</p></div><span class="essence-step">12 / 14</span></div><div class="essence-inventory-kpis"><div><small>Lotes</small><strong>'+s.batches+'</strong></div><div><small>Unidades disponibles</small><strong>'+s.unitsAvailable+'</strong></div><div><small>Unidades producidas</small><strong>'+s.unitsProduced+'</strong></div><div><small>Ventas registradas</small><strong>'+s.salesUnits+'</strong></div><div><small>Granel restante</small><strong>'+num(s.looseMl)+' ml</strong></div><div><small>Merma registrada</small><strong>'+num(s.shrinkageMl)+' ml</strong></div></div><div class="essence-inventory-value"><div><small>Valor disponible con costeo NIO</small><strong>'+money(s.stockValue.NIO,"NIO")+'</strong></div><div><small>Valor disponible con costeo USD</small><strong>'+money(s.stockValue.USD,"USD")+'</strong></div><p class="essence-storage-note">La valoración solo incluye lotes con ficha de costos guardada. NIO y USD permanecen separados; no se aplica tipo de cambio. Un lote sin costeo aporta C$0 / $0 a esta valoración, pero sigue apareciendo en existencias.</p></div><div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">DETALLE</p><h3>Producto disponible por presentación</h3></div><span class="essence-step">'+report.items.length+'</span></div>'+(rows?'<div class="essence-table-scroll"><table><thead><tr><th>Producto</th><th>Lote</th><th>Presentación</th><th>Stock</th><th>Valor NIO</th><th>Valor USD</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="essence-empty"><strong>Sin existencias registradas.</strong><p>El informe se completará al registrar producto terminado.</p></div>')+'<div class="essence-form-actions"><button type="button" class="essence-primary" data-inventory-export="csv">Exportar CSV</button><button type="button" class="essence-secondary" data-inventory-export="json">Exportar JSON</button></div><p class="essence-storage-note">Informe generado localmente: '+esc(dateText(report.generatedAt.slice(0,10)))+'. El CSV es tabular y el JSON conserva resumen, movimientos y detalle por presentación.</p></section>';
+}
+function downloadInventoryFile(content,fileName,mime){
+  const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+  anchor.href=url;anchor.download=fileName;document.body.appendChild(anchor);anchor.click();anchor.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
 function paint() {
   if(!root)return;
   if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10();
+  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12();
   updatePreview();
 }
 function ensureMounted() {
@@ -241,7 +264,18 @@ function ensureMounted() {
 }
 
 app.addEventListener("submit",async(event)=>{
-  if(event.target.matches("[data-finished-stock-form]")){
+  if(event.target.matches("[data-inventory-stocktake-form]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const batch=state.finishedStock.find(item=>item.id===form.dataset.stockId);if(!batch)throw new Error("No se encontró el lote para contar.");
+      const counts=[...form.querySelectorAll("[data-count-packaging]")].map(input=>({packagingId:input.dataset.countPackaging,countedUnits:Number(input.value)}));
+      const result=createInventoryStocktake(batch,{counts,notes:new FormData(form).get("notes")||""});
+      const changes=result.stocktake.lines.filter(line=>line.variance!==0);
+      const detail=changes.length?changes.map(line=>(line.variance>0?"+":"")+line.variance+" ud. en "+line.sizeMl+" ml").join(", "):"sin diferencias";
+      if(!window.confirm("Se registrará el conteo físico ("+detail+"). ¿Confirmás guardar el conteo y aplicar los ajustes?"))return;
+      await repo.putInventoryStocktake(result.stocktake,result.adjustedBatch);state.stocktakeError="";await load();
+    }catch(error){state.stocktakeError=error.message||"No se pudo conciliar el inventario.";paint();}
+  } else if(event.target.matches("[data-finished-stock-form]")){
     event.preventDefault();const form=event.target;if(!form.reportValidity())return;
     try{
       const data=new FormData(form),production=state.productions.find(p=>p.id===form.dataset.productionId);
@@ -325,6 +359,13 @@ app.addEventListener("change",(event)=>{
   if(event.target.closest("#essence-formula-form"))updatePreview();
 });
 app.addEventListener("click",async(event)=>{
+  const exportInventory=event.target.closest("[data-inventory-export]");
+  if(exportInventory){
+    const report=buildInventoryReport({finishedStock:state.finishedStock,costSheets:state.costSheets,productions:state.productions});
+    if(exportInventory.dataset.inventoryExport==="csv")downloadInventoryFile("\uFEFF"+toInventoryCsv(report),"jb-perfume-lab-inventario.csv","text/csv;charset=utf-8");
+    else downloadInventoryFile(JSON.stringify(report,null,2),"jb-perfume-lab-inventario.json","application/json;charset=utf-8");
+    return;
+  }
   const addFinishedRow=event.target.closest("[data-finished-row-add]");
   if(addFinishedRow){
     const productionId=addFinishedRow.dataset.finishedRowAdd,form=root?.querySelector('[data-finished-stock-form][data-production-id="'+CSS.escape(productionId)+'"]');
