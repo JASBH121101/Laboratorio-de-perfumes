@@ -33,6 +33,10 @@ test("essence tasks are arranged in categories with independent nested sections"
     assert.ok(advanced.includes(title), "Missing workflow menu item: " + title);
   }
   assert.match(operations, /details class="essence-workflow-category"/);
+  assert.match(operations, /essence-accordion-meta/);
+  assert.match(advanced, /count === 1 \? ' área' : ' áreas'/);
+  assert.match(operations, /essence-accordion-meta/);
+  assert.match(advanced, /count === 1 \? ' área' : ' áreas'/);
   assert.match(operations, /details class="essence-workflow-item"/);
   assert.match(advanced, /rememberOpenWorkflowItems/);
   assert.match(advanced, /restoreOpenWorkflowItems/);

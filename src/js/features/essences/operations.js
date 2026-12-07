@@ -153,7 +153,7 @@ function renderWorkflowItem(key, title, hint, markup) {
 
 function renderWorkflowCategory(key, title, hint, content) {
   return '<details class="essence-workflow-category" data-essence-accordion="' + key + '">' +
-    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span><span class="essence-accordion-count">2 áreas</span></summary>' +
+    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span><span class="essence-accordion-meta"><span class="essence-accordion-count">2 áreas</span></span></summary>' +
     '<div class="essence-workflow-category-content">' + content + '</div></details>';
 }
 
