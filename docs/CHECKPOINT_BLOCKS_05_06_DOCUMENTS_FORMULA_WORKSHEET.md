@@ -1,11 +1,11 @@
 # Checkpoint — JB Perfume Lab · Bloques 05–06
 
-Estado: implementación en rama independiente; certificación CI pendiente de la corrida final.
+Estado: implementación terminada y certificada por GitHub Actions en la rama independiente.
 
 Repositorio: JASBH121101/Laboratorio-de-perfumes
 Rama: feature/new-blocks-01-02-essence-catalog
 PR de trabajo: #86 (abierto y sin fusionar)
-Commit base: bb70c9c3fe71997c6852e8cb515f3e87cc955b70
+Commit certificado de implementación: b6d9376027c152967a33335c996f1b6e0854b12a
 
 ## Bloque 05 — Archivo técnico y evidencias
 
@@ -43,10 +43,15 @@ Commit base: bb70c9c3fe71997c6852e8cb515f3e87cc955b70
 - Cálculos de volúmenes, costos por moneda, sumatorias y faltantes.
 - Persistencia local, referencias esencia/lote y protección contra eliminación de registros relacionados.
 - Integración de módulos y versión PWA shell-v55.
+- GitHub Actions push — run #1252 (ID 47741773034): SUCCESS.
+- GitHub Actions pull request — run #1253 (ID 47741777057): SUCCESS.
+- Resultado en cada corrida: 333/333 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- Sintaxis de módulos del navegador: SUCCESS.
+- Validación de estructura y shell PWA: SUCCESS.
 
-## Certificación
+## Certificación aprobada
 
-Se completará con el resultado real de GitHub Actions tras el commit de este checkpoint.
+La CI cubre pruebas unitarias, sintaxis de módulos y validador de estructura/PWA. No sustituye la revisión visual física en Chrome Android/PWA instalada, que permanece pendiente para el cierre visual final.
 
 ## Siguiente paso
 
