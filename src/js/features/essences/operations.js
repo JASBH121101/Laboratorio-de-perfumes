@@ -122,8 +122,8 @@ function renderResearch() {
   return [
     '<section class="essence-research-section"><div class="essence-section-heading"><div>',
     '<p class="eyebrow">FUENTES Y PROCEDENCIA</p><h2>Investigación de esencias</h2>',
-    "<p>Consultá fuentes públicas y elegí manualmente qué registrar.</p></div>",
-    '<p class="essence-research-notice">La búsqueda consulta Wikipedia sin clave ni costo. Es una fuente informativa, no una ficha IFRA ni un certificado de proveedor o de seguridad. Los resultados no modifican notas automáticamente.</p>',
+    "<p>Elegí manualmente qué fuente guardar.</p></div>",
+    '<p class="essence-research-notice">Consulta pública orientativa; no sustituye documentos IFRA ni fichas del proveedor.</p>',
     '<div class="essence-research-workspace"><form id="essence-research-form" class="essence-form-panel">',
     '<label for="research-essence">Esencia</label><select name="essenceId" id="research-essence" required>',
     options, "</select>", '<label for="research-query">Búsqueda</label><input name="query" id="research-query" maxlength="180" required value="',
