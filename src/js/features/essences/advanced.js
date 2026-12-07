@@ -62,7 +62,7 @@ function renderDocuments() {
   }).join("") + "</div>";
 }
 function renderBlock05() {
-  if (!state.essences.length) return '<section class="essence-operations-section"><p class="eyebrow">DOCUMENTACIÓN</p><h2>Documentación técnica</h2><p>Registrá una esencia para vincular fichas técnicas, certificados y documentos del proveedor.</p></section>';
+  if (!state.essences.length) return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">DOCUMENTACIÓN</p><h2>Documentación técnica</h2></div></div><p>Registrá una esencia para vincular fichas técnicas, certificados y documentos del proveedor.</p></section>';
   const essenceOptions = state.essences.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.identity.name)+'</option>').join("");
   const lots = state.lots.filter(l=>l.essenceId===state.essences[0].id);
   const lotOptions = lots.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.lotCode||l.id)+' · '+num(l.remainingMl)+' ml</option>').join("");
@@ -140,7 +140,7 @@ function renderFormulaCards() {
   }).join("")+"</div>";
 }
 function renderBlock06() {
-  if(!state.lots.length)return '<section class="essence-operations-section"><p class="eyebrow">CÁLCULO POR VOLUMEN</p><h2>Formulación de esencias</h2><p>Registrá primero una compra y su lote para disponer de materias primas en el cálculo.</p></section>';
+  if(!state.lots.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">CÁLCULO POR VOLUMEN</p><h2>Formulación de esencias</h2></div></div><p>Registrá primero una compra y su lote para disponer de materias primas en el cálculo.</p></section>';
   const editing=state.formulas.find(x=>x.id===state.editingFormulaId)||null;
   if(!state.rows.length)state.rows=editing?editing.components.map(x=>({lotId:x.lotId,concentrateSharePercent:x.concentrateSharePercent})):[{lotId:state.lots[0].id,concentrateSharePercent:100}];
   return `<section class="essence-operations-section essence-formula-section">
@@ -161,7 +161,7 @@ function renderBlock06() {
 }
 
 function renderBlock07() {
-  if(!state.formulas.length)return '<section class="essence-operations-section"><p class="eyebrow">PLANIFICACIÓN DE PRODUCCIÓN</p><h2>Órdenes de fabricación</h2><p>Guardá una hoja de formulación para preparar una orden.</p></section>';
+  if(!state.formulas.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">PLANIFICACIÓN DE PRODUCCIÓN</p><h2>Órdenes de fabricación</h2></div></div><p>Guardá una hoja de formulación para preparar una orden.</p></section>';
   return `<section class="essence-operations-section essence-production-section">
     <div class="essence-section-heading"><div><p class="eyebrow">PLANIFICACIÓN</p><h2>Preparar una producción</h2></div></div>
     <p class="essence-research-notice">La orden guarda cantidades previstas; el inventario se descuenta al confirmar la ejecución.</p>
@@ -178,7 +178,7 @@ function renderBlock07() {
   </section>`;
 }
 function renderBlock08() {
-  if(!state.productions.length)return '<section class="essence-operations-section"><p class="eyebrow">EJECUCIÓN Y CONSUMO</p><h2>Registro de fabricación</h2><p>Prepará una orden para registrar el volumen real y el consumo de cada lote.</p></section>';
+  if(!state.productions.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">EJECUCIÓN Y CONSUMO</p><h2>Registro de fabricación</h2></div></div><p>Prepará una orden para registrar el volumen real y el consumo de cada lote.</p></section>';
   const plans=state.productions.map(p=>{
     const components=p.components.map(c=>{
       const essence=state.essences.find(e=>e.id===c.essenceId),lot=state.lots.find(l=>l.id===c.lotId);
@@ -228,7 +228,7 @@ function renderCostSummary(sheet,stock){
   return '<div class="essence-cost-summary"><div><small>Materias primas reales</small><strong>'+money(calc.materialTotals)+'</strong></div><div><small>Costos directos</small><strong>'+money(calc.directTotals)+'</strong></div><div><small>Empaque total</small><strong>'+money(calc.packagingTotals)+'</strong></div><div><small>Costo total del lote</small><strong>'+money(calc.batchTotals)+'</strong></div></div><div class="essence-table-scroll"><table><thead><tr><th>Presentación</th><th>Stock</th><th>Costo unitario NIO</th><th>Costo unitario USD</th></tr></thead><tbody>'+units+'</tbody></table></div>';
 }
 function renderBlock10(){
-  if(!state.finishedStock.length)return '<section class="essence-operations-section"><p class="eyebrow">COSTOS DE FABRICACIÓN</p><h2>Costos por lote</h2><p>Registrá producto terminado para calcular costos directos y costos por presentación.</p></section>';
+  if(!state.finishedStock.length)return '<section class="essence-operations-section"><div class="essence-section-heading"><div><p class="eyebrow">COSTOS DE FABRICACIÓN</p><h2>Costos por lote</h2></div></div><p>Registrá producto terminado para calcular costos directos y costos por presentación.</p></section>';
   const cards=state.finishedStock.map(stock=>{
     const production=state.productions.find(p=>p.id===stock.productionId);
     if(!production)return "";
