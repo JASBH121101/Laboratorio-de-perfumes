@@ -291,3 +291,61 @@
 .essence-maceration-history article p{margin:7px 0 0;color:var(--text,inherit);font-size:.82rem;line-height:1.5}
 .essence-maceration-approved{padding:11px;border:1px solid rgba(56,161,105,.35);border-radius:9px;color:var(--text,inherit);font-size:.82rem;line-height:1.5}
 @media(max-width:700px){.essence-maceration-form-grid{grid-template-columns:1fr}.essence-maceration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.essence-maceration-card{padding:13px}}
+
+
+/* Compact UI pass: reduce vertical density while keeping operational data visible. */
+.essence-operations-section{padding:clamp(12px,2vw,20px);margin-block:12px;gap:12px}
+.essence-section-heading{margin-block:4px 10px;gap:8px}
+.essence-section-heading>div>p:not(.eyebrow){margin:3px 0 0;font-size:.82rem;line-height:1.35}
+.essence-operations-section>.essence-research-notice{margin:0;padding:8px 10px;font-size:.76rem;line-height:1.35}
+.essence-form-panel,.essence-catalog-panel,.essence-production-card,.essence-maceration-card{padding:clamp(11px,1.8vw,16px);gap:9px}
+.essence-form-panel form,.essence-form-panel{gap:8px}
+.essence-form-panel label,.essence-production-card form label,.essence-maceration-card form label{gap:4px;font-size:.8rem}
+.essence-form-panel input,.essence-form-panel select,.essence-form-panel textarea,.essence-production-card input,.essence-production-card select,.essence-production-card textarea,.essence-maceration-card input,.essence-maceration-card select,.essence-maceration-card textarea{min-height:38px;padding:8px 10px;font-size:.88rem}
+.essence-form-panel textarea,.essence-production-card textarea,.essence-maceration-card textarea{min-height:62px}
+.essence-form-actions,.essence-card-actions{gap:7px;margin-top:8px}
+.essence-form-actions button,.essence-card-actions button,.essence-form-actions .essence-file-button{min-height:36px;padding:8px 12px;font-size:.82rem}
+.essence-storage-note,.essence-description,.essence-document-file{margin:4px 0;font-size:.74rem;line-height:1.35}
+.essence-empty{padding:12px;gap:4px}
+.essence-empty p{margin:2px 0;font-size:.8rem}
+.essence-production-list,.essence-list{gap:9px}
+.essence-production-card,.essence-card{margin:0}
+.essence-production-head{gap:8px;margin-bottom:8px}
+.essence-production-head p{margin:3px 0;font-size:.78rem}
+.essence-production-head h3,.essence-card h3{margin:2px 0;font-size:1rem}
+.essence-document-meta{gap:6px;margin:8px 0}
+.essence-document-meta span{padding:5px 8px;font-size:.74rem}
+.essence-step,.essence-status{padding:4px 7px;font-size:.7rem}
+.essence-optional-fields,.essence-card-more,.essence-maceration-actions,.essence-maceration-history{min-width:0;margin:6px 0;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:9px;padding:8px 10px}
+.essence-optional-fields>summary,.essence-card-more>summary,.essence-maceration-actions>summary,.essence-maceration-history>summary,.essence-maceration-recommendation>summary{cursor:pointer;font-size:.8rem;font-weight:650;list-style:none}
+.essence-optional-fields>summary::-webkit-details-marker,.essence-card-more>summary::-webkit-details-marker,.essence-maceration-actions>summary::-webkit-details-marker,.essence-maceration-history>summary::-webkit-details-marker,.essence-maceration-recommendation>summary::-webkit-details-marker{display:none}
+.essence-optional-fields>summary:after,.essence-card-more>summary:after,.essence-maceration-actions>summary:after,.essence-maceration-history>summary:after,.essence-maceration-recommendation>summary:after{content:"＋";float:right;color:var(--muted,#aaa)}
+.essence-optional-fields[open]>summary:after,.essence-card-more[open]>summary:after,.essence-maceration-actions[open]>summary:after,.essence-maceration-history[open]>summary:after,.essence-maceration-recommendation[open]>summary:after{content:"−"}
+.essence-optional-fields[open],.essence-card-more[open],.essence-maceration-actions[open],.essence-maceration-history[open],.essence-maceration-recommendation[open]{display:grid;gap:8px}
+.essence-optional-fields>*:not(summary){margin-top:6px}
+.essence-card-notes{margin-top:8px}
+.essence-card-more{border:0;padding:0}
+.essence-card-more>summary{padding:7px 0}
+.essence-maceration-recommendation{padding:9px 11px}
+.essence-maceration-recommendation ul{margin:7px 0 0;gap:3px;font-size:.74rem}
+.essence-maceration-history article{padding:8px}
+.essence-maceration-history article p{margin:4px 0;font-size:.78rem}
+.essence-maceration-metrics{gap:6px;margin:8px 0}
+.essence-maceration-metrics>div{padding:8px;gap:3px}
+.essence-maceration-metrics small{font-size:.68rem}
+.essence-maceration-metrics strong{font-size:.82rem}
+.essence-maceration-actions form{margin-top:8px;padding-top:8px;gap:7px}
+.essence-inventory-kpis{gap:7px}
+.essence-inventory-kpis>div{padding:9px}
+.essence-table-scroll{margin-block:8px}
+.essence-table-scroll th,.essence-table-scroll td{padding:7px 8px;font-size:.76rem}
+.essence-audit-card{padding:12px;gap:9px}
+.essence-audit-counts{gap:6px}
+@media(max-width:700px){
+ .essence-operations-section{padding:10px;margin-block:8px}
+ .essence-section-heading{align-items:flex-start}
+ .essence-form-panel,.essence-catalog-panel,.essence-production-card,.essence-maceration-card{padding:11px}
+ .essence-form-actions{gap:6px}
+ .essence-form-actions button{flex:1 1 auto}
+ .essence-maceration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
