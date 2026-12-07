@@ -1,11 +1,13 @@
 const DB_NAME = "jb-virtual-perfume-lab";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = "creations";
 const EXPERIMENT_STORE = "sensory-experiments";
 const PROFILE_STORE = "creative-profiles";
+const ESSENCE_STORE = "essence-profiles";
 const FALLBACK_KEY = "jb-vpl-archive-v1";
 const EXPERIMENTS_FALLBACK_KEY = "jb-vpl-sensory-experiments-v1";
 const PROFILES_FALLBACK_KEY = "jb-vpl-creative-profiles-v1";
+const ESSENCES_FALLBACK_KEY = "jb-vpl-essence-profiles-v1";
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -50,6 +52,7 @@ export function createArchiveRepository({
           if (!database.objectStoreNames.contains(STORE_NAME)) database.createObjectStore(STORE_NAME, { keyPath: "id" });
           if (!database.objectStoreNames.contains(EXPERIMENT_STORE)) database.createObjectStore(EXPERIMENT_STORE, { keyPath: "id" });
           if (!database.objectStoreNames.contains(PROFILE_STORE)) database.createObjectStore(PROFILE_STORE, { keyPath: "id" });
+          if (!database.objectStoreNames.contains(ESSENCE_STORE)) database.createObjectStore(ESSENCE_STORE, { keyPath: "id" });
         };
         request.onsuccess = () => {
           const database = request.result;
@@ -264,10 +267,62 @@ export function createArchiveRepository({
     await transactionFinished(transaction);
   }
 
+  async function listEssences() {
+    const database = await openDatabase();
+    const records = database ? await (async () => {
+      const transaction = database.transaction(ESSENCE_STORE, "readonly");
+      const finished = transactionFinished(transaction);
+      const result = await requestResult(transaction.objectStore(ESSENCE_STORE).getAll());
+      await finished;
+      return result;
+    })() : readFallback(storage, ESSENCES_FALLBACK_KEY);
+    return records.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  }
+  async function getEssence(id) {
+    const database = await openDatabase();
+    if (!database) return readFallback(storage, ESSENCES_FALLBACK_KEY).find(item => item.id === id) ?? null;
+    const transaction = database.transaction(ESSENCE_STORE, "readonly");
+    const finished = transactionFinished(transaction);
+    const result = await requestResult(transaction.objectStore(ESSENCE_STORE).get(id));
+    await finished;
+    return result ?? null;
+  }
+  async function putEssence(essence) {
+    const database = await openDatabase();
+    if (!database) {
+      const records = readFallback(storage, ESSENCES_FALLBACK_KEY);
+      const index = records.findIndex(item => item.id === essence.id);
+      if (index >= 0) records[index] = essence; else records.push(essence);
+      writeFallback(storage, ESSENCES_FALLBACK_KEY, records);
+      return essence;
+    }
+    const transaction = database.transaction(ESSENCE_STORE, "readwrite");
+    transaction.objectStore(ESSENCE_STORE).put(essence);
+    await transactionFinished(transaction);
+    return essence;
+  }
+  async function removeEssence(id) {
+    const database = await openDatabase();
+    if (!database) {
+      writeFallback(storage, ESSENCES_FALLBACK_KEY, readFallback(storage, ESSENCES_FALLBACK_KEY).filter(item => item.id !== id));
+      return;
+    }
+    const transaction = database.transaction(ESSENCE_STORE, "readwrite");
+    transaction.objectStore(ESSENCE_STORE).delete(id);
+    await transactionFinished(transaction);
+  }
+  async function clearEssences() {
+    const database = await openDatabase();
+    if (!database) { storage.removeItem(ESSENCES_FALLBACK_KEY); return; }
+    const transaction = database.transaction(ESSENCE_STORE, "readwrite");
+    transaction.objectStore(ESSENCE_STORE).clear();
+    await transactionFinished(transaction);
+  }
   return {
     list, get, put, putMany, remove, clear,
     listExperiments, putExperiment, putExperiments, removeExperiment, removeExperimentsForCreation, clearExperiments,
     listProfiles, putProfile, removeProfile, clearProfiles,
+    listEssences, getEssence, putEssence, removeEssence, clearEssences,
     getStorageMode: () => fallbackRequired ? "localStorage" : "IndexedDB"
   };
 }

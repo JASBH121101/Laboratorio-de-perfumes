@@ -6,7 +6,7 @@ test("laboratory exposes compact in-page navigation for its main work areas", as
   const views = await readFile(new URL("../src/js/ui/views.js", import.meta.url), "utf8");
   assert.match(views, /class="lab-section-nav"/);
   assert.match(views, /aria-label="Secciones del laboratorio"/);
-  for (const target of ["mix-studio", "creative-assistant", "creative-analysis", "originality-analysis", "evolution-simulator", "performance-estimate"]) {
+  for (const target of ["mix-studio", "creative-assistant", "creative-analysis", "originality-analysis", "evolution-simulator", "performance-estimate", "essence-library-panel"]) {
     assert.ok(views.includes(`href="#${target}"`), `Missing in-page navigation target: ${target}`);
   }
 });

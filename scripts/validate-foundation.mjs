@@ -23,6 +23,8 @@ import { filterFragranceSimilarityResults } from "../src/js/features/laboratory/
 import { resolveFragranceSimilarityScope, rankFragranceSimilarityInScope } from "../src/js/features/laboratory/fragrance-similarity/scope.js";
 import { buildFragranceSimilarityExperience } from "../src/js/features/laboratory/fragrance-similarity/experience.js";
 import { renderFragranceSimilarityPanel } from "../src/js/features/laboratory/fragrance-similarity/panel.js";
+import { createEssenceProfile, updateEssenceProfile } from "../src/js/features/essence-library/model.js";
+import { renderEssenceLibraryPanel } from "../src/js/features/essence-library/panel.js";
 
 const requiredFiles = [
   "index.html", "manifest.webmanifest", "sw.js", "assets/icon.svg", "assets/brand-logo.svg",
@@ -70,6 +72,7 @@ const requiredFiles = [
   "src/js/features/laboratory/professional-reports/engine.js", "src/js/features/laboratory/professional-reports/panel.js",
   "src/js/features/laboratory/evolution/engine.js", "src/js/features/laboratory/evolution/panel.js",
   "src/js/features/archive/model.js", "src/js/features/archive/repository.js", "src/js/features/archive/panel.js",
+  "src/js/features/essence-library/model.js", "src/js/features/essence-library/panel.js", "tests/essence-library.test.mjs",
   "src/js/ui/views.js", "tests/pwa.test.mjs", "tests/profile-history.test.mjs", "tests/originality.test.mjs", "tests/dashboard.test.mjs", "tests/formulation-ux.test.mjs", "tests/analytical-comparison.test.mjs", "tests/signature-history.test.mjs", "tests/sensory-experiments.test.mjs", "tests/performance-calibration.test.mjs", "tests/professional-reports.test.mjs", "tests/creative-assistant.test.mjs", "tests/formulation-proposals.test.mjs", "tests/inspiration-differentiation.test.mjs", "tests/readability.test.mjs"
 ];
 
@@ -101,12 +104,17 @@ for (const size of ["192x192", "512x512"]) {
 if (!html.includes('rel="manifest"') || !html.includes('id="app-notice"')) failures.push("PWA manifest or update notice container is missing.");
 if (!html.includes("./src/js/app.js") || !html.includes("./src/css/analytics.css")) failures.push("Application or analytical stylesheet entrypoint is missing.");
 if (/importmap|three\.js|three@/i.test(html)) failures.push("The HTML must not load a Three.js import map or runtime.");
-if (!/shell-v52/.test(sw) || !sw.includes("SKIP_WAITING")) failures.push("PWA shell must be versioned at shell-v52 and support controlled activation.");
+if (!/shell-v53/.test(sw) || !sw.includes("SKIP_WAITING")) failures.push("PWA shell must be versioned at shell-v53 and support controlled activation.");
 if (/three|THREE_|scene\.js|render-profile|performance-audit/i.test(sw)) failures.push("The PWA shell must not cache 3D modules or external 3D assets.");
 for (const path of ["mixing/state.js", "mixing/draft-storage.js", "mixing/panel.js", "creative-assistant/engine.js", "creative-assistant/panel.js", "formulation-proposals/engine.js", "formulation-proposals/panel.js", "inspiration-differentiation/engine.js", "inspiration-differentiation/panel.js", "analysis/engine.js", "analysis/panel.js", "analytics/dashboard.js", "originality/engine.js", "originality/panel.js", "evolution/engine.js", "evolution/panel.js", "comparison/engine.js", "comparison/panel.js", "signature-history/engine.js", "signature-history/panel.js", "sensory-experiments/model.js", "sensory-experiments/panel.js", "professional-reports/engine.js", "professional-reports/panel.js", "archive/model.js", "archive/repository.js", "archive/panel.js"]) {
   if (!sw.includes(path)) failures.push(`PWA shell is missing required module: ${path}`);
 }
 if (!app.includes("loadMixDraft() ?? createMixState()") || !app.includes("saveMixDraft(mixingState.items)")) failures.push("Local draft restore/autosave is not wired.");
+if (!app.includes("save-essence-profile") || !app.includes("refreshEssenceProfiles") ||
+    !views.includes("renderEssenceLibraryPanel") || !sw.includes("essence-library/model.js") ||
+    !sw.includes("essence-library/panel.js")) {
+  failures.push("Local essence-profile library is not fully wired into the interface and offline shell.");
+}
 if (!app.includes("createPwaManager") || !app.includes("check-updates") || !app.includes("dismissUpdateNotice")) failures.push("PWA manual update and dismissal controls are not wired.");
 if (!app.includes("renderOriginalityAnalysis") || !app.includes("updateOriginalityAnalysis")) failures.push("Originality analysis is not refreshed with composition/archive updates.");
 if (/Three|three|WebGL|labController|mountLabScene|camera-preset|zoom-camera|performance-audit/i.test(app)) failures.push("The active application runtime still contains 3D renderer or camera wiring.");
@@ -302,6 +310,19 @@ if (noBaseline.status !== "needs-history" || noBaseline.score !== null) failures
 
 const dashboard = renderAnalyticsDashboard({ creations: [alternate] }, candidate);
 if (!dashboard.includes("Uso de familias olfativas") || !dashboard.includes("Validator baseline")) failures.push("Analytics dashboard did not render local archive data.");
+
+const essence = createEssenceProfile({
+  name: "Validator Essence", supplier: "Local supplier", audience: "unisex",
+  notes: { top: ["Bergamot"], heart: ["Rose"], base: ["Cedar"] }
+}, { id: "validator-essence", now: "2026-12-07T00:00:00.000Z" });
+const updatedEssence = updateEssenceProfile(essence, { commercialName: "Validator Commercial" }, {
+  now: "2026-12-07T00:01:00.000Z"
+});
+const essenceMarkup = renderEssenceLibraryPanel({ essences: [updatedEssence] });
+if (updatedEssence.id !== essence.id || updatedEssence.createdAt !== essence.createdAt ||
+    !essenceMarkup.includes("Validator Essence") || !essenceMarkup.includes("Validator Commercial")) {
+  failures.push("Essence profile normalization, update identity or panel rendering failed.");
+}
 
 if (failures.length) {
   console.error("JB Perfume Lab validation failed:");

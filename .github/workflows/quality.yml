@@ -82,6 +82,8 @@ jobs:
           node --check src/js/features/laboratory/evolution/engine.js
           node --check src/js/features/laboratory/evolution/panel.js
           node --check src/js/features/archive/model.js
+          node --check src/js/features/essence-library/model.js
+          node --check src/js/features/essence-library/panel.js
           node --check src/js/features/archive/repository.js
           node --check src/js/features/archive/panel.js
           node --check sw.js

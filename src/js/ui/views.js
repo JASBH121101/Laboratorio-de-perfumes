@@ -18,6 +18,7 @@ import { renderClientBriefPanel } from "../features/laboratory/client-brief/pane
 import { renderAudienceFit } from "../features/laboratory/audience-fit/panel.js";
 import { renderProfileHistory } from "../features/laboratory/profile-history/panel.js";
 import { renderFragranceSimilarityPanel } from "../features/laboratory/fragrance-similarity/panel.js";
+import { renderEssenceLibraryPanel } from "../features/essence-library/panel.js";
 
 const navItems = [
   { id: "home", label: "Inicio", icon: "⌂" },
@@ -45,7 +46,7 @@ function homeView(archiveState = {}, mixingState = { items: [] }) {
   `;
 }
 
-function labView(mixingState, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}) {
+function labView(mixingState, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}, essenceState = {}) {
   return `
     <section class="page-intro lab-page-intro">
       <p class="eyebrow">FORMULATION WORKSPACE · JB PERFUME LAB</p>
@@ -60,8 +61,10 @@ function labView(mixingState, analysisDirection = "balanced", evolutionStage = "
       <a href="#originality-analysis">Originalidad</a>
       <a href="#evolution-simulator">Evolución</a>
       <a href="#performance-estimate">Rendimiento</a>
+      <a href="#essence-library-panel">Esencias</a>
     </nav>
     ${renderFragranceSimilarityPanel(fragranceSimilarityState)}
+    ${renderEssenceLibraryPanel(essenceState)}
     ${renderMixStudio(mixingState, mixPickerState)}
     <div id="audience-fit-root">${renderAudienceFit(mixingState.items)}</div>
     ${renderClientBriefPanel(clientBriefState)}
@@ -85,12 +88,12 @@ function projectsView(archiveState = {}) {
   return `${renderArchiveView(archiveState)}${renderAnalyticalComparison(archiveState)}${renderProfileHistory(archiveState)}${renderSensoryExperiments(archiveState)}${renderPerformanceCalibration(archiveState.experiments)}${renderProfessionalReports(archiveState)}`;
 }
 
-export function renderPage(activeView = "home", libraryState = {}, mixingState = { items: [], history: [] }, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}) {
+export function renderPage(activeView = "home", libraryState = {}, mixingState = { items: [], history: [] }, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}, essenceState = {}) {
   const current = ["home", "lab", "notes", "projects"].includes(activeView) ? activeView : "home";
   const content = current === "home"
     ? homeView(archiveState, mixingState)
     : current === "lab"
-      ? labView(mixingState, analysisDirection, evolutionStage, archiveState, mixPickerState, creativeAssistantState, inspirationDifferentiationState, clientBriefState, fragranceSimilarityState)
+      ? labView(mixingState, analysisDirection, evolutionStage, archiveState, mixPickerState, creativeAssistantState, inspirationDifferentiationState, clientBriefState, fragranceSimilarityState, essenceState)
       : current === "notes"
         ? notesView(libraryState)
         : projectsView(archiveState);

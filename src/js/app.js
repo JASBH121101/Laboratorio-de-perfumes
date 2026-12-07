@@ -40,6 +40,8 @@ import { renderPage } from "./ui/views.js";
 import { buildFragranceSimilarityExperience } from "./features/laboratory/fragrance-similarity/experience.js";
 import { renderFragranceSimilaritySuggestions, renderFragranceSimilarityResults } from "./features/laboratory/fragrance-similarity/panel.js";
 import { getFragranceSuggestionKeyboardAction } from "./features/laboratory/fragrance-similarity/interaction.js";
+import { createEssenceProfile, updateEssenceProfile } from "./features/essence-library/model.js";
+import { renderEssenceLibraryPanel } from "./features/essence-library/panel.js";
 
 const appRoot = document.querySelector("#app");
 const notice = document.querySelector("#app-notice");
@@ -54,6 +56,7 @@ const clientBriefState = { fields: {}, label: "", result: null };
 const fragranceSimilarityState = { query: "", selectedReferenceId: "", scope: "global-catalog", filters: {}, activeSuggestionIndex: -1, suggestionsOpen: true };
 const performanceScenarioState = { concentration: "edp", environment: "neutral" };
 const archiveRepository = createArchiveRepository();
+const essenceState = { essences: [], editingId: null };
 
 let mixingState = loadMixDraft() ?? createMixState();
 let analysisDirection = "balanced";
@@ -169,6 +172,44 @@ async function persistCreation(creation, successMessage = "Cambios guardados en 
   showNotice({ title: "Archivo actualizado", message: successMessage });
 }
 
+function updateEssenceUI() {
+  const panel = appRoot.querySelector("#essence-library-panel");
+  if (panel) panel.outerHTML = renderEssenceLibraryPanel(essenceState);
+}
+async function refreshEssenceProfiles() {
+  try {
+    essenceState.essences = await archiveRepository.listEssences();
+    updateEssenceUI();
+    return essenceState.essences;
+  } catch (error) {
+    handleArchiveError(error);
+    essenceState.essences = [];
+    return [];
+  }
+}
+async function saveEssenceProfileFromForm() {
+  const form = appRoot.querySelector("#essence-profile-form");
+  if (!form) throw new Error("No se encontró el formulario de esencias.");
+  if (!form.reportValidity()) return;
+  const data = new FormData(form);
+  const id = String(data.get("essenceId") || "");
+  const input = {
+    name: data.get("name"), commercialName: data.get("commercialName"), supplier: data.get("supplier"),
+    referencePerfume: data.get("referencePerfume"), audience: data.get("audience"), family: data.get("family"),
+    notes: { top: data.get("topNotes"), heart: data.get("heartNotes"), base: data.get("baseNotes") },
+    description: data.get("description"), sourceStatus: data.get("sourceStatus")
+  };
+  const existing = id ? essenceState.essences.find(item => item.id === id) : null;
+  if (id && !existing) throw new Error("La ficha que intentás editar ya no está disponible.");
+  const essence = existing ? updateEssenceProfile(existing, input) : createEssenceProfile(input);
+  await archiveRepository.putEssence(essence);
+  essenceState.editingId = null;
+  await refreshEssenceProfiles();
+  showNotice({
+    title: existing ? "Perfil actualizado" : "Esencia registrada",
+    message: "«" + essence.name + "» quedó guardada en este dispositivo."
+  });
+}
 function findSelectedCreation() {
   return archiveState.creations.find((creation) => creation.id === archiveState.selectedCreationId) ?? null;
 }
@@ -274,7 +315,7 @@ function safeFilename(value) {
 
 function render() {
   const activeView = resolveView(window.location.hash);
-  appRoot.innerHTML = renderPage(activeView, libraryState, mixingState, analysisDirection, evolutionStage, getArchiveViewState(), mixPickerState, creativeAssistantState, inspirationDifferentiationState, clientBriefState, fragranceSimilarityState);
+  appRoot.innerHTML = renderPage(activeView, libraryState, mixingState, analysisDirection, evolutionStage, getArchiveViewState(), mixPickerState, creativeAssistantState, inspirationDifferentiationState, clientBriefState, fragranceSimilarityState, essenceState);
 
   if (pwa.isInstalled()) {
     appRoot.querySelectorAll("[data-action='install']").forEach((button) => {
@@ -723,7 +764,27 @@ appRoot.addEventListener("click", async (event) => {
   if (!action) return;
 
   try {
-    if (action === "reset-fragrance-similarity") {
+    if (action === "save-essence-profile") {
+      await saveEssenceProfileFromForm();
+    } else if (action === "edit-essence-profile") {
+      const id = event.target.closest("[data-essence-id]")?.dataset.essenceId;
+      if (!essenceState.essences.some(item => item.id === id)) throw new Error("No se encontró esa ficha de esencia.");
+      essenceState.editingId = id;
+      updateEssenceUI();
+      appRoot.querySelector("#essence-name")?.focus();
+    } else if (action === "cancel-essence-edit") {
+      essenceState.editingId = null;
+      updateEssenceUI();
+    } else if (action === "delete-essence-profile") {
+      const id = event.target.closest("[data-essence-id]")?.dataset.essenceId;
+      const essence = essenceState.essences.find(item => item.id === id);
+      if (essence && window.confirm("¿Eliminar la ficha «" + essence.name + "»? Esta acción no modifica creaciones ni fórmulas guardadas.")) {
+        await archiveRepository.removeEssence(id);
+        if (essenceState.editingId === id) essenceState.editingId = null;
+        await refreshEssenceProfiles();
+        showNotice({ title: "Ficha eliminada", message: "La esencia se quitó de la biblioteca local." });
+      }
+    } else if (action === "reset-fragrance-similarity") {
       fragranceSimilarityState.selectedReferenceId = "";
       fragranceSimilarityState.activeSuggestionIndex = -1;
       fragranceSimilarityState.suggestionsOpen = Boolean(fragranceSimilarityState.query.trim());
@@ -1071,7 +1132,9 @@ document.addEventListener("click", (event) => {
   }
 });
 
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  if (["#home", "#lab", "#notes", "#projects"].includes(window.location.hash)) render();
+});
 
 try {
   const savedTheme = localStorage.getItem("jb-vpl-theme");
@@ -1082,4 +1145,4 @@ try {
 
 render();
 pwa.init();
-refreshArchive().then(() => render());
+Promise.all([refreshArchive(), refreshEssenceProfiles()]).then(() => render());
