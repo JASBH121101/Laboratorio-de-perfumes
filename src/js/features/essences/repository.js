@@ -12,7 +12,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   if(fallbackRequired)return null;
   if(!databasePromise)databasePromise=new Promise((resolve,reject)=>{
    const request=indexedDBApi.open(DB_NAME,DB_VERSION);
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME,{keyPath:"id"});if(!db.objectStoreNames.contains(LOT_STORE_NAME))db.createObjectStore(LOT_STORE_NAME,{keyPath:"id"});};
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME, { keyPath: "id" });if(!db.objectStoreNames.contains(LOT_STORE_NAME))db.createObjectStore(LOT_STORE_NAME,{keyPath:"id"});};
    request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
    request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
    request.onblocked=()=>reject(new Error("Cerrá otras pestañas de JB Perfume Lab para actualizar el catálogo."));
