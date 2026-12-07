@@ -24,17 +24,17 @@ export function renderEssenceCatalogResults(state = {}) {
         <span class="essence-kicker">${esc(AUDIENCE_LABELS[record.identity.audience] ?? "Sin definir")} · PERFIL BÁSICO</span>
         <h3>${esc(record.identity.name)}</h3>
         <p>${esc(record.identity.supplierName || "Proveedor pendiente")}${record.identity.referencePerfume ? " · Inspiración: " + esc(record.identity.referencePerfume) : ""}</p>
-      </div><span class="essence-status">Pendiente de investigación</span></div>
+      </div></div>
       <div class="essence-card-facts">
         <div><small>Familia olfativa</small><strong>${esc(record.olfactory.family || "Pendiente")}</strong></div>
         <div><small>Acordes declarados</small><div class="essence-tags">${renderTerms(record.olfactory.accords)}</div></div>
       </div>
-      <div class="essence-card-notes">
+      <details class="essence-card-more"><summary>Notas y descripción</summary><div class="essence-card-notes">
         <div><small>Salida</small><span>${renderTerms(record.olfactory.notes.top)}</span></div>
         <div><small>Corazón</small><span>${renderTerms(record.olfactory.notes.heart)}</span></div>
         <div><small>Fondo</small><span>${renderTerms(record.olfactory.notes.base)}</span></div>
       </div>
-      ${record.olfactory.description ? '<p class="essence-description">' + esc(record.olfactory.description) + "</p>" : ""}
+      ${record.olfactory.description ? '<p class="essence-description">' + esc(record.olfactory.description) + "</p>" : ""}</div></details>
       <div class="essence-card-actions">
         <button type="button" data-edit-essence="${esc(record.id)}">Editar perfil</button>
         <button type="button" class="essence-delete" data-delete-essence="${esc(record.id)}">Eliminar</button>
@@ -57,11 +57,9 @@ export function renderEssenceView(state = {}) {
       <section class="page-intro essence-page-intro">
         <p class="eyebrow">JB PERFUME LAB · BLOQUES 01–02</p>
         <h1>Catálogo de <em>esencias</em></h1>
-        <p>Registrá cada esencia que adquirís y mantené separado el perfil olfativo de sus futuras compras y lotes.</p>
+        <p>Registrá materias primas y su perfil olfativo.</p>
       </section>
-      <div class="essence-boundary-note"><strong>Registro inicial, no una ficha técnica certificada.</strong>
-        <span>Las notas y familias se guardan como datos declarados. La investigación, documentos del proveedor, límites técnicos, cantidades y lotes se incorporarán en bloques posteriores.</span>
-      </div>
+      <div class="essence-boundary-note"><strong>Datos declarados; no equivalen a una ficha técnica certificada.</strong></div>
       ${state.error ? '<p class="essence-error" role="alert">' + esc(state.error) + "</p>" : ""}
       <div class="essence-workspace">
         <section class="essence-form-panel">
@@ -78,7 +76,7 @@ export function renderEssenceView(state = {}) {
             <select id="essence-audience" name="audience">
               ${Object.entries(AUDIENCE_LABELS).map(([value, label]) => '<option value="' + value + '" ' + ((identity.audience ?? "unspecified") === value ? "selected" : "") + ">" + label + "</option>").join("")}
             </select>
-            <div class="essence-form-divider"><span>PERFIL OLFATIVO DECLARADO</span><small>Podés completar estos datos ahora o dejarlos pendientes.</small></div>
+            <details class="essence-optional-fields"><summary>Perfil olfativo (opcional)</summary>
             <label for="essence-family">Familia olfativa</label>
             <input id="essence-family" name="family" type="text" maxlength="80" value="${esc(profile.family)}" placeholder="Ej. Amaderada, oriental, cítrica">
             <label for="essence-subfamilies">Subfamilias <small>Separadas por coma</small></label>
@@ -93,6 +91,7 @@ export function renderEssenceView(state = {}) {
             <textarea id="essence-base" name="baseNotes" rows="2" placeholder="Notas de fondo">${esc(terms(notes.base))}</textarea>
             <label for="essence-description">Descripción / observaciones</label>
             <textarea id="essence-description" name="description" rows="3" maxlength="1200" placeholder="Anotá la información del proveedor o tus observaciones, sin mezclar datos no confirmados.">${esc(profile.description)}</textarea>
+            </details>
             <div class="essence-form-actions"><button class="essence-primary" type="submit">${editing ? "Guardar cambios" : "＋ Guardar esencia"}</button>
               ${editing ? '<button class="essence-secondary" type="button" data-cancel-essence>Cancelar</button>' : ""}</div>
           </form>
@@ -100,10 +99,10 @@ export function renderEssenceView(state = {}) {
         <section class="essence-catalog-panel">
           <div class="essence-panel-heading"><div><p class="eyebrow">BIBLIOTECA PERSONAL</p><h2>Mis esencias</h2></div>
             <button class="essence-new-button" type="button" data-new-essence>＋ Nueva</button></div>
-          <label class="essence-search-label" for="essence-search">Buscar por nombre, proveedor, perfume o acorde</label>
+          <label class="essence-search-label" for="essence-search">Buscar esencia</label>
           <input id="essence-search" type="search" value="${esc(state.query ?? "")}" placeholder="Buscar esencia…" autocomplete="off">
           <div id="essence-catalog-results">${renderEssenceCatalogResults(state)}</div>
-          <p class="essence-storage-note">Almacenamiento: ${esc(state.storageMode ?? "local")}. El catálogo no se sincroniza ni se envía a servicios externos. Exportación y respaldo se habilitarán en otro bloque.</p>
+          <p class="essence-storage-note">Guardado local · ${esc(state.storageMode ?? "local")}</p>
         </section>
       </div>
     </div>
