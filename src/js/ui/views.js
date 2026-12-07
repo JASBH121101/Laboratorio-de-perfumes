@@ -18,12 +18,14 @@ import { renderClientBriefPanel } from "../features/laboratory/client-brief/pane
 import { renderAudienceFit } from "../features/laboratory/audience-fit/panel.js";
 import { renderProfileHistory } from "../features/laboratory/profile-history/panel.js";
 import { renderFragranceSimilarityPanel } from "../features/laboratory/fragrance-similarity/panel.js";
+import { renderEssenceView } from "../features/essences/panel.js";
 
 const navItems = [
   { id: "home", label: "Inicio", icon: "⌂" },
   { id: "lab", label: "Laboratorio", icon: "◈" },
   { id: "notes", label: "Notas", icon: "✳" },
-  { id: "projects", label: "Creaciones", icon: "▤" }
+  { id: "projects", label: "Creaciones", icon: "▤" },
+  { id: "essences", label: "Esencias", icon: "◌" }
 ];
 
 function navLink(item, activeView, compact = false) {
@@ -41,6 +43,7 @@ function homeView(archiveState = {}, mixingState = { items: [] }) {
       <a class="dashboard-shortcut" href="#lab" data-nav="lab"><span>01</span><div><strong>Constructor de fórmulas</strong><small>Combiná referencias y distribuí los puntos creativos.</small></div><b>↗</b></a>
       <a class="dashboard-shortcut" href="#notes" data-nav="notes"><span>02</span><div><strong>Biblioteca olfativa</strong><small>Consultá familias, perfiles y roles orientativos.</small></div><b>↗</b></a>
       <a class="dashboard-shortcut" href="#projects" data-nav="projects"><span>03</span><div><strong>Archivo de creaciones</strong><small>Guardá variantes, versiones y evolución del trabajo.</small></div><b>↗</b></a>
+      <a class="dashboard-shortcut" href="#essences" data-nav="essences"><span>04</span><div><strong>Catálogo de esencias</strong><small>Registrá proveedores y perfiles olfativos de tus materias primas.</small></div><b>↗</b></a>
     </section>
   `;
 }
@@ -85,15 +88,17 @@ function projectsView(archiveState = {}) {
   return `${renderArchiveView(archiveState)}${renderAnalyticalComparison(archiveState)}${renderProfileHistory(archiveState)}${renderSensoryExperiments(archiveState)}${renderPerformanceCalibration(archiveState.experiments)}${renderProfessionalReports(archiveState)}`;
 }
 
-export function renderPage(activeView = "home", libraryState = {}, mixingState = { items: [], history: [] }, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}) {
-  const current = ["home", "lab", "notes", "projects"].includes(activeView) ? activeView : "home";
+export function renderPage(activeView = "home", libraryState = {}, mixingState = { items: [], history: [] }, analysisDirection = "balanced", evolutionStage = "opening", archiveState = {}, mixPickerState = {}, creativeAssistantState = {}, inspirationDifferentiationState = {}, clientBriefState = {}, fragranceSimilarityState = {}, essenceState = {}) {
+  const current = ["home", "lab", "notes", "projects", "essences"].includes(activeView) ? activeView : "home";
   const content = current === "home"
     ? homeView(archiveState, mixingState)
     : current === "lab"
       ? labView(mixingState, analysisDirection, evolutionStage, archiveState, mixPickerState, creativeAssistantState, inspirationDifferentiationState, clientBriefState, fragranceSimilarityState)
       : current === "notes"
         ? notesView(libraryState)
-        : projectsView(archiveState);
+        : current === "essences"
+          ? renderEssenceView(essenceState)
+          : projectsView(archiveState);
   return `
     <div class="app-shell">
       <header class="topbar">
