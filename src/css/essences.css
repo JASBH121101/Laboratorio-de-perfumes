@@ -694,3 +694,41 @@
   .essence-workflow-category > summary .essence-accordion-meta { gap: 8px; padding-right: 20px; }
   .essence-workflow-category > summary small { max-width: 28ch; }
 }
+
+
+/* Align category counters and chevrons as one consistent right-side control. */
+.essence-workflow-category > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 82px;
+  padding: 13px 14px;
+}
+.essence-workflow-category > summary > span:first-child {
+  min-width: 0;
+  align-self: center;
+}
+.essence-workflow-category > summary small { max-width: 34ch; }
+.essence-workflow-category > summary .essence-accordion-meta {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-right: 20px;
+  white-space: nowrap;
+}
+.essence-workflow-category > summary::after {
+  content: "+";
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  margin-left: 0;
+}
+.essence-workflow-category[open] > summary::after { content: "−"; }
+@media(max-width:700px) {
+  .essence-workflow-category > summary { min-height: 82px; padding: 12px; column-gap: 10px; }
+  .essence-workflow-category > summary small { max-width: 28ch; }
+}
