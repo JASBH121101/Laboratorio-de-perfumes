@@ -100,12 +100,12 @@ function renderBlock05() {
         <label for="doc-essence">Esencia <span>*</span></label><select id="doc-essence" name="essenceId" required>${essenceOptions}</select>
         <label for="doc-lot">Lote asociado <small>Opcional</small></label><select id="doc-lot" name="lotId"><option value="">Perfil general / sin lote</option>${lotOptions}</select>
         <label for="doc-kind">Tipo de documento</label><select id="doc-kind" name="kind">${Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")}</select>
-        <label for="doc-title">Título / nombre <span>*</span></label><input id="doc-title" name="title" maxlength="140" required placeholder="Ej. Ficha técnica de la esencia">
+        <label for="doc-title">Título / nombre <span>*</span></label><input id="doc-title" name="title" maxlength="140" required>
         <details class="essence-optional-fields"><summary>Datos adicionales</summary><label for="doc-issuer">Emisor / proveedor</label><input id="doc-issuer" name="issuer" maxlength="120">
         <label for="doc-reference">Número o referencia</label><input id="doc-reference" name="referenceCode" maxlength="80">
         <div class="essence-input-grid"><div><label for="doc-issued">Fecha de emisión</label><input id="doc-issued" name="issueDate" type="date"></div><div><label for="doc-expiry">Fecha de vencimiento</label><input id="doc-expiry" name="expiryDate" type="date"></div></div>
         <label for="doc-file">Adjuntar archivo <small>PDF, JPG, PNG o WEBP · máximo 8 MB</small></label><input id="doc-file" name="attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
-        <label for="doc-url">O URL de origen</label><input id="doc-url" name="sourceUrl" type="url" maxlength="500" placeholder="https://…">
+        <label for="doc-url">O URL de origen</label><input id="doc-url" name="sourceUrl" type="url" maxlength="500">
         <label for="doc-status">Estado de revisión local</label><select id="doc-status" name="status"><option value="pending">Pendiente</option><option value="reviewed">Revisado manualmente</option></select>
         <label for="doc-notes">Notas</label><textarea id="doc-notes" name="notes" maxlength="700" rows="2"></textarea></details>
         ${state.docError?'<p class="essence-error" role="alert">'+esc(state.docError)+'</p>':""}
@@ -172,7 +172,7 @@ function renderBlock06() {
     <div class="essence-section-heading"><div><p class="eyebrow">HOJA DE FORMULACIÓN</p><h2>Cálculo en mililitros</h2></div></div>
     <p class="essence-research-notice">Cálculo volumétrico únicamente: no descuenta inventario ni certifica seguridad o uso en piel.</p>
     <div class="essence-formula-workspace"><form id="essence-formula-form" class="essence-form-panel"><h3>${editing?"Editar hoja guardada":"Nuevo cálculo"}</h3>
-      <label for="formula-name">Nombre <span>*</span></label><input id="formula-name" name="name" maxlength="120" required value="${esc(editing?.name||"")}" placeholder="Ej. Prueba amaderada">
+      <label for="formula-name">Nombre <span>*</span></label><input id="formula-name" name="name" maxlength="120" required value="${esc(editing?.name||"")}">
       <div class="essence-input-grid"><div><label for="formula-volume">Volumen final (ml) <span>*</span></label><input id="formula-volume" name="batchVolumeMl" type="number" min="0.001" max="100000" step="0.001" value="${editing?.batchVolumeMl??100}" required></div>
       <div><label for="formula-concentration">Concentración introducida (%) <span>*</span></label><input id="formula-concentration" name="concentrationPercent" type="number" min="0.001" max="100" step="0.001" value="${editing?.concentrationPercent??20}" required></div></div>
       <details class="essence-optional-fields"><summary>Vehículo / diluyente (opcional)</summary><input id="formula-vehicle" name="vehicleName" maxlength="100" value="${esc(editing?.vehicleName||"")}"></details>
@@ -193,7 +193,7 @@ function renderBlock07() {
     <form id="essence-production-plan-form" class="essence-form-panel">
       <label for="production-formula">Hoja de formulación <span>*</span></label>
       <select id="production-formula" name="formulaId" required>${state.formulas.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+' · '+num(f.batchVolumeMl)+' ml</option>').join("")}</select>
-      <div class="essence-input-grid"><div><label for="production-name">Nombre del producto / prueba <span>*</span></label><input id="production-name" name="productName" maxlength="120" required placeholder="Ej. Prueba amaderada"></div><div><label for="production-code">Código único de lote <span>*</span></label><input id="production-code" name="batchCode" maxlength="80" required placeholder="Ej. JB-2026-001"></div></div>
+      <div class="essence-input-grid"><div><label for="production-name">Nombre del producto / prueba <span>*</span></label><input id="production-name" name="productName" maxlength="120" required></div><div><label for="production-code">Código único de lote <span>*</span></label><input id="production-code" name="batchCode" maxlength="80" required></div></div>
       <details class="essence-optional-fields"><summary>Observaciones (opcional)</summary><textarea id="production-notes" name="notes" maxlength="700" rows="2"></textarea></details>
       ${state.productionError?'<p class="essence-error" role="alert">'+esc(state.productionError)+'</p>':""}
       <div class="essence-form-actions"><button class="essence-primary" type="submit">＋ Guardar orden</button></div>
