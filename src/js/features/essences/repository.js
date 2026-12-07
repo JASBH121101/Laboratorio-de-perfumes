@@ -1,4 +1,3 @@
-\
 import { validateEssenceProfile } from "./model.js";
 
 const DB_NAME = "jb-perfume-lab-essence-catalog";

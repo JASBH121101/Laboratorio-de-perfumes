@@ -1,4 +1,3 @@
-\
 # Checkpoint — Nueva etapa JB Perfume Lab · Bloques 01–02
 
 Estado: implementación en rama de funcionalidad; CI pendiente y validación visual Android pendiente.

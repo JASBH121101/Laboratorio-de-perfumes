@@ -1,4 +1,3 @@
-\
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createEssenceProfile } from "../src/js/features/essences/model.js";
