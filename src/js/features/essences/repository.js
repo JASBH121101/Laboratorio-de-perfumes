@@ -4,9 +4,10 @@ import { validateEssenceFormula } from "./formula-model.js";
 import { validateEssenceProductionPlan, executeEssenceProductionPlan } from "./production-model.js";
 import { validateFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
 import { validateProductionCostSheet } from "./production-cost-model.js";
+import { validateInventoryStocktake } from "./inventory-model.js";
 
-const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=6;
-const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions", FINISHED_STOCK="finishedStock", COST_SHEETS="costSheets";
+const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=7;
+const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions", FINISHED_STOCK="finishedStock", COST_SHEETS="costSheets", STOCKTAKES="stocktakes";
 const KEYS={
   essences:"jb-perfume-lab-essences-v1",
   lots:"jb-perfume-lab-essence-lots-v1",
@@ -14,7 +15,8 @@ const KEYS={
   formulas:"jb-perfume-lab-essence-formulas-v1",
   productions:"jb-perfume-lab-essence-productions-v1",
   finishedStock:"jb-perfume-lab-finished-stock-v1",
-  costSheets:"jb-perfume-lab-production-cost-sheets-v1"
+  costSheets:"jb-perfume-lab-production-cost-sheets-v1",
+  stocktakes:"jb-perfume-lab-inventory-stocktakes-v1"
 };
 const requestResult=request=>new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result);
@@ -53,6 +55,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
         if(!db.objectStoreNames.contains(PRODUCTIONS))db.createObjectStore(PRODUCTIONS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(FINISHED_STOCK))db.createObjectStore(FINISHED_STOCK,{keyPath:"id"});
         if(!db.objectStoreNames.contains(COST_SHEETS))db.createObjectStore(COST_SHEETS,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(STOCKTAKES))db.createObjectStore(STOCKTAKES,{keyPath:"id"});
       };
       request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
       request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
@@ -376,6 +379,56 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     return row;
   }
 
+
+  async function listInventoryStocktakes(){
+    return (await readStore(STOCKTAKES,KEYS.stocktakes,validateInventoryStocktake,"conteos físicos"))
+      .sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  }
+  async function putInventoryStocktake(stocktake,adjustedBatch){
+    const record=validateInventoryStocktake(stocktake),updated=validateFinishedStockBatch(adjustedBatch);
+    if(record.stockBatchId!==updated.id)throw new Error("El conteo y el inventario actualizado no corresponden al mismo lote.");
+    const db=await openDatabase();
+    if(!db){
+      const current=await getFinishedStock(record.stockBatchId);
+      if(!current)throw new Error("No se encontró el lote para conciliar.");
+      if(current.updatedAt!==record.sourceUpdatedAt)throw new Error("El inventario cambió después del conteo. Actualizá la pantalla y realizá un nuevo conteo.");
+      const rows=readFallback(storage,KEYS.stocktakes,validateInventoryStocktake,"conteos físicos");
+      if(rows.some(item=>item.id===record.id))throw new Error("Este conteo ya fue registrado.");
+      const oldStock=storage.getItem(KEYS.finishedStock),oldCounts=storage.getItem(KEYS.stocktakes);
+      try{
+        const stocks=readFallback(storage,KEYS.finishedStock,validateFinishedStockBatch,"inventario terminado").map(item=>item.id===updated.id?updated:item);
+        writeFallback(storage,KEYS.finishedStock,stocks,validateFinishedStockBatch);
+        writeFallback(storage,KEYS.stocktakes,[...rows,record],validateInventoryStocktake);
+      }catch(error){
+        try{if(oldStock===null)storage.removeItem(KEYS.finishedStock);else storage.setItem(KEYS.finishedStock,oldStock);}catch{}
+        try{if(oldCounts===null)storage.removeItem(KEYS.stocktakes);else storage.setItem(KEYS.stocktakes,oldCounts);}catch{}
+        throw error;
+      }
+      return {stocktake:record,finishedStock:updated};
+    }
+    const tx=db.transaction([FINISHED_STOCK,STOCKTAKES],"readwrite"),finished=transactionFinished(tx);
+    let failure=null,stockReady=false,countReady=false;
+    const stockRequest=tx.objectStore(FINISHED_STOCK).get(record.stockBatchId);
+    const countRequest=tx.objectStore(STOCKTAKES).get(record.id);
+    const commit=()=>{
+      if(!stockReady||!countReady)return;
+      try{
+        if(!stockRequest.result)throw new Error("No se encontró el lote para conciliar.");
+        if(validateFinishedStockBatch(stockRequest.result).updatedAt!==record.sourceUpdatedAt)throw new Error("El inventario cambió después del conteo. Actualizá la pantalla y realizá un nuevo conteo.");
+        if(countRequest.result)throw new Error("Este conteo ya fue registrado.");
+        tx.objectStore(FINISHED_STOCK).put(updated);
+        tx.objectStore(STOCKTAKES).put(record);
+      }catch(error){failure=error;try{tx.abort();}catch{}}
+    };
+    stockRequest.onsuccess=()=>{stockReady=true;commit();};
+    countRequest.onsuccess=()=>{countReady=true;commit();};
+    stockRequest.onerror=()=>{failure=stockRequest.error||new Error("No se pudo consultar el inventario.");try{tx.abort();}catch{}};
+    countRequest.onerror=()=>{failure=countRequest.error||new Error("No se pudo consultar el historial de conteos.");try{tx.abort();}catch{}};
+    try{await finished;}catch(error){throw failure||error;}
+    if(failure)throw failure;
+    return {stocktake:record,finishedStock:updated};
+  }
+
   async function removeEssence(id){
     if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar una esencia porque tiene lotes asociados.");
     if((await listDocuments()).some(doc=>doc.essenceId===id))throw new Error("No se puede eliminar una esencia porque tiene documentos asociados.");
@@ -390,8 +443,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   async function clear(){
     const db=await openDatabase();
     if(!db){for(const key of Object.values(KEYS))storage?.removeItem(key);return;}
-    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS],"readwrite");
-    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS])tx.objectStore(name).clear();
+    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES],"readwrite");
+    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS,STOCKTAKES])tx.objectStore(name).clear();
     await transactionFinished(tx);
   }
   return {
@@ -402,6 +455,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     listProductionPlans,getProductionPlan,putProductionPlan,executeProductionPlan,
     listFinishedStock,getFinishedStock,putFinishedStock,recordStockMovement,
     listCostSheets,getCostSheet,putCostSheet,
+    listInventoryStocktakes,putInventoryStocktake,
     getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
   };
 }
