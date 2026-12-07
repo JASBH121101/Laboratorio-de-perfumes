@@ -21,7 +21,7 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.ok(index.includes("essences.css"));
   assert.ok(index.includes("essences/controller.js"));
   assert.ok(index.includes("essences/advanced.js"));
-  assert.ok(sw.includes("shell-v62"));
+  assert.ok(sw.includes("shell-v63"));
   assert.ok(sw.includes("features/essences/model.js"));
   assert.ok(sw.includes("features/essences/repository.js"));
   assert.ok(sw.includes("features/essences/panel.js"));
