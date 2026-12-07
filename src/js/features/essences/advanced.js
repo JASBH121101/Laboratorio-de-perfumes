@@ -1,10 +1,11 @@
 import { createEssenceRepository } from "./repository.js";
 import { createEssenceDocument } from "./evidence-model.js";
 import { createEssenceFormula, calculateEssenceFormula } from "./formula-model.js";
+import { createEssenceProductionPlan } from "./production-model.js";
 
 const app = document.querySelector("#app");
 const repo = createEssenceRepository();
-const state = { essences: [], lots: [], documents: [], formulas: [], storageMode: "IndexedDB", docError: "", formulaError: "", editingFormulaId: null, rows: [] };
+const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", editingFormulaId: null, rows: [] };
 let root = null;
 let busy = false;
 
@@ -19,8 +20,8 @@ const today = () => new Date().toISOString().slice(0,10);
 const dateText = (v) => v ? new Date(v + "T00:00:00Z").toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "Sin fecha";
 
 async function load() {
-  const [essences,lots,documents,formulas] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas()]);
-  Object.assign(state,{essences,lots,documents,formulas,storageMode:repo.getStorageMode()});
+  const [essences,lots,documents,formulas,productions] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans()]);
+  Object.assign(state,{essences,lots,documents,formulas,productions,storageMode:repo.getStorageMode()});
   paint();
 }
 function renderDocuments() {
@@ -137,10 +138,47 @@ function renderBlock06() {
       <p class="essence-storage-note">El costo incluye solo las materias primas, al costo por ml del lote elegido. Excluye vehículo, envase, mano de obra, mermas y otros gastos. Monedas separadas, sin conversión cambiaria.</p></div></div>
     <div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">ARCHIVO LOCAL</p><h3>Hojas guardadas</h3></div></div>${renderFormulaCards()}</section>`;
 }
+
+function renderBlock07() {
+  if(!state.formulas.length)return '<section class="essence-operations-section"><p class="eyebrow">BLOQUE 07 · ORDEN DE FABRICACIÓN</p><h2>Preparar una producción</h2><p>Primero guardá una hoja de formulación en el Bloque 06.</p></section>';
+  return `<section class="essence-operations-section essence-production-section">
+    <div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 07 · PLANIFICACIÓN</p><h2>Orden de fabricación</h2><p>Convertí una hoja guardada en un plan trazable antes de consumir inventario.</p></div><span class="essence-step">07 / 14</span></div>
+    <p class="essence-research-notice">Crear una orden no descuenta existencias. Se valida el saldo actual y se guarda una instantánea de las cantidades previstas; el descuento ocurre únicamente al registrar la ejecución en el Bloque 08.</p>
+    <form id="essence-production-plan-form" class="essence-form-panel">
+      <label for="production-formula">Hoja de formulación <span>*</span></label>
+      <select id="production-formula" name="formulaId" required>${state.formulas.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+' · '+num(f.batchVolumeMl)+' ml</option>').join("")}</select>
+      <div class="essence-input-grid"><div><label for="production-name">Nombre del producto / prueba <span>*</span></label><input id="production-name" name="productName" maxlength="120" required placeholder="Ej. Prueba amaderada"></div><div><label for="production-code">Código único de lote <span>*</span></label><input id="production-code" name="batchCode" maxlength="80" required placeholder="Ej. JB-2026-001"></div></div>
+      <label for="production-notes">Observaciones</label><textarea id="production-notes" name="notes" maxlength="700" rows="2" placeholder="Condiciones registradas, operador o notas de preparación"></textarea>
+      ${state.productionError?'<p class="essence-error" role="alert">'+esc(state.productionError)+'</p>':""}
+      <div class="essence-form-actions"><button class="essence-primary" type="submit">＋ Guardar orden</button></div>
+    </form>
+    <div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">PLANES GUARDADOS</p><h3>Órdenes de fabricación</h3></div><span class="essence-step">${state.productions.length}</span></div>
+    ${state.productions.length?'<div class="essence-production-list">'+state.productions.map(p=>'<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">'+(p.status==="executed"?"FABRICACIÓN EJECUTADA":"ORDEN PENDIENTE")+'</span><h3>'+esc(p.productName)+'</h3><p>'+esc(p.batchCode)+' · Fórmula: '+esc(p.formulaName)+'</p></div><span class="essence-status">'+(p.status==="executed"?"Finalizada":"Pendiente")+'</span></div><div class="essence-document-meta"><span>Plan: '+num(p.batchVolumeMl)+' ml</span><span>Concentrado previsto: '+num(p.concentrateMl)+' ml</span><span>Concentración introducida: '+num(p.concentrationPercent)+'%</span></div></article>').join("")+'</div>':'<div class="essence-empty"><strong>No hay órdenes todavía.</strong><p>Guardá la primera orden para habilitar su registro de ejecución.</p></div>'}
+  </section>`;
+}
+function renderBlock08() {
+  if(!state.productions.length)return '<section class="essence-operations-section"><p class="eyebrow">BLOQUE 08 · EJECUCIÓN Y TRAZABILIDAD</p><h2>Registro de fabricación</h2><p>Primero prepará una orden en el Bloque 07.</p></section>';
+  const plans=state.productions.map(p=>{
+    const components=p.components.map(c=>{
+      const essence=state.essences.find(e=>e.id===c.essenceId),lot=state.lots.find(l=>l.id===c.lotId);
+      if(p.status==="executed")return '<tr><td>'+esc(essence?.identity.name||"Esencia")+'</td><td>'+esc(lot?.lotCode||c.lotId)+'</td><td>'+num(c.plannedMl)+' ml</td><td>'+num(c.actualMl)+' ml</td></tr>';
+      return '<div class="essence-production-consumption"><div><strong>'+esc(essence?.identity.name||"Esencia")+'</strong><small>'+esc(lot?.lotCode||c.lotId)+' · Plan '+num(c.plannedMl)+' ml · Saldo actual '+num(lot?.remainingMl??0)+' ml</small></div><input type="hidden" name="lotId" value="'+esc(c.lotId)+'"><label>Consumo real (ml)<input name="actualMl" type="number" min="0" max="100000" step="0.001" required value="'+num(c.plannedMl)+'"></label></div>';
+    }).join("");
+    if(p.status==="executed")return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">EJECUTADA · '+esc(dateText(p.executedAt.slice(0,10)))+'</span><h3>'+esc(p.productName)+' · '+esc(p.batchCode)+'</h3></div><span class="essence-status">Historial cerrado</span></div><p>Volumen planificado: '+num(p.batchVolumeMl)+' ml · Volumen real: '+num(p.actualOutputMl)+' ml</p><div class="essence-table-scroll"><table><thead><tr><th>Esencia</th><th>Lote</th><th>Planificado</th><th>Consumido</th></tr></thead><tbody>'+components+'</tbody></table></div></article>';
+    return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">BLOQUE 08 · REGISTRAR EJECUCIÓN</span><h3>'+esc(p.productName)+' · '+esc(p.batchCode)+'</h3><p>Orden: '+num(p.batchVolumeMl)+' ml · Concentrado previsto: '+num(p.concentrateMl)+' ml</p></div><span class="essence-status">Pendiente</span></div><form data-production-execution data-production-id="'+esc(p.id)+'"><label for="production-output-'+esc(p.id)+'">Volumen real obtenido (ml)</label><input id="production-output-'+esc(p.id)+'" name="actualOutputMl" type="number" min="0.001" max="100000" step="0.001" required value="'+num(p.batchVolumeMl)+'"><div class="essence-production-consumptions">'+components+'</div><label for="production-execution-notes-'+esc(p.id)+'">Observaciones de ejecución</label><textarea id="production-execution-notes-'+esc(p.id)+'" name="notes" maxlength="700" rows="2">'+esc(p.notes)+'</textarea><p class="essence-storage-note">El saldo de cada lote se actualizará usando estos consumos reales, no los valores planificados.</p><div class="essence-form-actions"><button class="essence-primary" type="submit">Confirmar fabricación y descontar lotes</button></div></form></article>';
+  }).join("");
+  return `<section class="essence-operations-section essence-production-section">
+    <div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 08 · EJECUCIÓN</p><h2>Consumo real e historial</h2><p>Confirmá la cantidad consumida por lote y el volumen realmente obtenido.</p></div><span class="essence-step">08 / 14</span></div>
+    <p class="essence-research-notice">Al confirmar, se descuenta cada consumo real del lote correspondiente y se cierra la orden para evitar un segundo descuento. La operación de lotes e historial es transaccional en IndexedDB; el modo de respaldo local usa reversión ante error.</p>
+    ${state.productionError?'<p class="essence-error" role="alert">'+esc(state.productionError)+'</p>':""}
+    <div class="essence-production-list">${plans}</div>
+  </section>`;
+}
+
 function paint() {
   if(!root)return;
   if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06();
+  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08();
   updatePreview();
 }
 function ensureMounted() {
@@ -152,7 +190,23 @@ function ensureMounted() {
 }
 
 app.addEventListener("submit",async(event)=>{
-  if(event.target.id==="essence-document-form"){
+  if(event.target.id==="essence-production-plan-form"){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const data=new FormData(form),formula=state.formulas.find(item=>item.id===data.get("formulaId"));
+      if(!formula)throw new Error("Seleccioná una hoja de formulación válida.");
+      const plan=createEssenceProductionPlan({formula,lots:state.lots,productName:data.get("productName"),batchCode:data.get("batchCode"),notes:data.get("notes")});
+      await repo.putProductionPlan(plan);state.productionError="";await load();
+    }catch(error){state.productionError=error.message||"No se pudo guardar la orden.";paint();}
+  } else if(event.target.matches("[data-production-execution]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{
+      const data=new FormData(form),lotIds=data.getAll("lotId"),amounts=data.getAll("actualMl");
+      const actualConsumptions=lotIds.map((lotId,i)=>({lotId,consumedMl:Number(amounts[i])}));
+      await repo.executeProductionPlan(form.dataset.productionId,{actualOutputMl:Number(data.get("actualOutputMl")),actualConsumptions});
+      state.productionError="";await load();
+    }catch(error){state.productionError=error.message||"No se pudo registrar la fabricación.";paint();}
+  } else if(event.target.id==="essence-document-form"){
     event.preventDefault();const form=event.target;if(!form.reportValidity())return;
     const data=new FormData(form),file=data.get("attachment");
     try{

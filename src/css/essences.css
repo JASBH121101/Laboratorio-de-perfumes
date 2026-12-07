@@ -111,3 +111,22 @@
 [data-theme="light"] .essence-document-card,[data-theme="light"] .essence-formula-card{background:#fff}
 @media(max-width:920px){.essence-evidence-workspace,.essence-formula-workspace{grid-template-columns:1fr}}
 @media(max-width:560px){.essence-document-heading{display:grid}.essence-document-meta,.essence-formula-summary{grid-template-columns:1fr}.essence-formula-row{grid-template-columns:1fr}.essence-formula-row button{justify-self:start}}
+
+/* Essence Lab — Blocks 07–08: planned and executed production */
+.essence-production-section{margin-top:26px}
+.essence-production-section>.essence-form-panel{margin-bottom:18px}
+.essence-production-list{display:grid;gap:14px}
+.essence-production-card{min-width:0;padding:18px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:16px;background:var(--surface,rgba(255,255,255,.035))}
+.essence-production-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.essence-production-head h3{margin:4px 0;font-size:1.02rem}
+.essence-production-head p{margin:4px 0;color:var(--muted,#a99fa6);font-size:.82rem}
+.essence-production-consumptions{display:grid;gap:10px;margin:16px 0}
+.essence-production-consumption{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,.45fr);gap:12px;align-items:end;padding:12px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:12px}
+.essence-production-consumption strong,.essence-production-consumption small{display:block}
+.essence-production-consumption small{margin-top:4px;color:var(--muted,#a99fa6);font-size:.78rem}
+.essence-production-consumption label{display:grid;gap:5px;font-size:.78rem}
+.essence-production-consumption input[type=number],.essence-production-card form>input[type=number]{width:100%;min-width:0;padding:10px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:9px;background:var(--surface-2,rgba(0,0,0,.12));color:var(--text,inherit)}
+.essence-production-card form>label{display:block;margin:10px 0 5px;font-size:.82rem}
+.essence-production-card form>textarea{width:100%;padding:10px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:9px;background:var(--surface-2,rgba(0,0,0,.12));color:var(--text,inherit)}
+.essence-production-card .essence-storage-note{margin:12px 0}
+@media(max-width:680px){.essence-production-head{flex-direction:column}.essence-production-consumption{grid-template-columns:1fr}.essence-production-card{padding:14px}}

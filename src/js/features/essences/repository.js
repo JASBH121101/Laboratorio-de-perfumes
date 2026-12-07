@@ -1,14 +1,16 @@
 import { validateEssenceProfile, validateEssenceLot } from "./model.js";
 import { validateEssenceDocument, validateDocumentAttachment } from "./evidence-model.js";
 import { validateEssenceFormula } from "./formula-model.js";
+import { validateEssenceProductionPlan, executeEssenceProductionPlan } from "./production-model.js";
 
-const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=3;
-const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas";
+const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=4;
+const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions";
 const KEYS={
   essences:"jb-perfume-lab-essences-v1",
   lots:"jb-perfume-lab-essence-lots-v1",
   documents:"jb-perfume-lab-essence-documents-v1",
-  formulas:"jb-perfume-lab-essence-formulas-v1"
+  formulas:"jb-perfume-lab-essence-formulas-v1",
+  productions:"jb-perfume-lab-essence-productions-v1"
 };
 const requestResult=request=>new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result);
@@ -44,6 +46,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
         if(!db.objectStoreNames.contains(LOTS))db.createObjectStore(LOTS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(DOCUMENTS))db.createObjectStore(DOCUMENTS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(FORMULAS))db.createObjectStore(FORMULAS,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(PRODUCTIONS))db.createObjectStore(PRODUCTIONS,{keyPath:"id"});
       };
       request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
       request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
@@ -121,6 +124,9 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     if((await listFormulas()).some(formula=>formula.components.some(component=>component.lotId===id))){
       throw new Error("No se puede eliminar el lote porque aparece en una hoja de formulación guardada.");
     }
+    if((await listProductionPlans()).some(plan=>plan.components.some(component=>component.lotId===id))){
+      throw new Error("No se puede eliminar el lote porque tiene historial de fabricación vinculado.");
+    }
     await deleteOne(LOTS,KEYS.lots,id,validateEssenceLot,"lotes");
   }
 
@@ -191,19 +197,115 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     await deleteOne(FORMULAS,KEYS.formulas,id,validateEssenceFormula,"hojas de formulación");
   }
 
+  async function listProductionPlans(){
+    return (await readStore(PRODUCTIONS,KEYS.productions,validateEssenceProductionPlan,"órdenes de fabricación"))
+      .sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  }
+  async function getProductionPlan(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.productions,validateEssenceProductionPlan,"órdenes de fabricación").find(x=>x.id===id);
+    else row=await getRaw(PRODUCTIONS,id);
+    return row?validateEssenceProductionPlan(row):null;
+  }
+  async function putProductionPlan(plan){
+    const row=validateEssenceProductionPlan(plan);
+    if(row.status!=="planned")throw new Error("Solo se pueden guardar órdenes nuevas en estado pendiente.");
+    if(await getProductionPlan(row.id))throw new Error("El identificador de la orden ya existe.");
+    const plans=await listProductionPlans();
+    if(plans.some(item=>item.batchCode.toLocaleLowerCase("es")===row.batchCode.toLocaleLowerCase("es"))){
+      throw new Error("Ese código de producción ya está registrado.");
+    }
+    const lots=await listLots();
+    for(const component of row.components){
+      const lot=lots.find(item=>item.id===component.lotId);
+      if(!lot||lot.essenceId!==component.essenceId)throw new Error("La orden contiene un lote inexistente o vinculado a otra esencia.");
+      if(component.plannedMl>lot.remainingMl)throw new Error("El saldo cambió: el lote "+(lot.lotCode||lot.id)+" ya no tiene la cantidad planificada.");
+    }
+    await writeOne(PRODUCTIONS,KEYS.productions,row,validateEssenceProductionPlan,"órdenes de fabricación");
+    return row;
+  }
+  async function executeProductionPlan(id,{actualOutputMl,actualConsumptions,executedAt=new Date().toISOString()}={}){
+    const db=await openDatabase();
+    if(!db){
+      const originalLots=readFallback(storage,KEYS.lots,validateEssenceLot,"lotes");
+      const originalPlans=readFallback(storage,KEYS.productions,validateEssenceProductionPlan,"órdenes de fabricación");
+      const plan=originalPlans.find(item=>item.id===id);
+      if(!plan)throw new Error("No se encontró la orden de fabricación.");
+      const executed=executeEssenceProductionPlan(plan,{actualOutputMl,actualConsumptions,executedAt});
+      const updatedLots=originalLots.map(lot=>{
+        const component=executed.components.find(item=>item.lotId===lot.id);
+        if(!component)return lot;
+        if(lot.essenceId!==component.essenceId)throw new Error("El lote ya no corresponde a la esencia de la orden.");
+        if(component.actualMl>lot.remainingMl)throw new Error("Saldo insuficiente en "+(lot.lotCode||lot.id)+": disponible "+lot.remainingMl+" ml, solicitado "+component.actualMl+" ml.");
+        return validateEssenceLot({...lot,remainingMl:Number((lot.remainingMl-component.actualMl).toFixed(6)),updatedAt:executedAt});
+      });
+      const updatedPlans=originalPlans.map(item=>item.id===id?executed:item);
+      const oldLots=storage.getItem(KEYS.lots),oldPlans=storage.getItem(KEYS.productions);
+      try{
+        writeFallback(storage,KEYS.lots,updatedLots,validateEssenceLot);
+        writeFallback(storage,KEYS.productions,updatedPlans,validateEssenceProductionPlan);
+      }catch(error){
+        try{if(oldLots===null)storage.removeItem(KEYS.lots);else storage.setItem(KEYS.lots,oldLots);}catch{}
+        try{if(oldPlans===null)storage.removeItem(KEYS.productions);else storage.setItem(KEYS.productions,oldPlans);}catch{}
+        throw error;
+      }
+      return executed;
+    }
+    const tx=db.transaction([LOTS,PRODUCTIONS],"readwrite");
+    const finished=transactionFinished(tx);
+    let failure=null,result=null;
+    const planRequest=tx.objectStore(PRODUCTIONS).get(id);
+    const lotsById=new Map();
+    let pending=1;
+    const complete=()=>{
+      pending-=1;
+      if(pending!==0)return;
+      try{
+        const plan=validateEssenceProductionPlan(planRequest.result);
+        const executed=executeEssenceProductionPlan(plan,{actualOutputMl,actualConsumptions,executedAt});
+        const updated=[];
+        for(const component of executed.components){
+          const lot=validateEssenceLot(lotsById.get(component.lotId));
+          if(lot.essenceId!==component.essenceId)throw new Error("El lote ya no corresponde a la esencia de la orden.");
+          if(component.actualMl>lot.remainingMl)throw new Error("Saldo insuficiente en "+(lot.lotCode||lot.id)+": disponible "+lot.remainingMl+" ml, solicitado "+component.actualMl+" ml.");
+          updated.push(validateEssenceLot({...lot,remainingMl:Number((lot.remainingMl-component.actualMl).toFixed(6)),updatedAt:executedAt}));
+        }
+        const lotStore=tx.objectStore(LOTS);
+        updated.forEach(lot=>lotStore.put(lot));
+        tx.objectStore(PRODUCTIONS).put(executed);
+        result=executed;
+      }catch(error){failure=error;try{tx.abort();}catch{}}
+    };
+    planRequest.onsuccess=complete;
+    planRequest.onerror=()=>{failure=planRequest.error;try{tx.abort();}catch{}};
+    for(const component of (await getProductionPlan(id))?.components??[]){
+      pending+=1;
+      const request=tx.objectStore(LOTS).get(component.lotId);
+      request.onsuccess=()=>{lotsById.set(component.lotId,request.result);complete();};
+      request.onerror=()=>{failure=request.error;try{tx.abort();}catch{}};
+    }
+    try{await finished;}catch(error){throw failure||error;}
+    if(failure)throw failure;
+    return result;
+  }
+
   async function removeEssence(id){
     if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar una esencia porque tiene lotes asociados.");
     if((await listDocuments()).some(doc=>doc.essenceId===id))throw new Error("No se puede eliminar una esencia porque tiene documentos asociados.");
     if((await listFormulas()).some(formula=>formula.components.some(component=>component.essenceId===id))){
       throw new Error("No se puede eliminar una esencia que aparezca en una hoja de formulación guardada.");
     }
+    if((await listProductionPlans()).some(plan=>plan.components.some(component=>component.essenceId===id))){
+      throw new Error("No se puede eliminar una esencia con historial de fabricación asociado.");
+    }
     await deleteOne(STORE,KEYS.essences,id,validateEssenceProfile,"esencias");
   }
   async function clear(){
     const db=await openDatabase();
     if(!db){for(const key of Object.values(KEYS))storage?.removeItem(key);return;}
-    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS],"readwrite");
-    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS])tx.objectStore(name).clear();
+    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS],"readwrite");
+    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS])tx.objectStore(name).clear();
     await transactionFinished(tx);
   }
   return {
@@ -211,6 +313,7 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     listLots,listLotsByEssence,getLot,putLot,removeLot,
     listDocuments,getDocument,putDocument,getDocumentAttachment,removeDocument,
     listFormulas,getFormula,putFormula,removeFormula,
+    listProductionPlans,getProductionPlan,putProductionPlan,executeProductionPlan,
     getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
   };
 }
