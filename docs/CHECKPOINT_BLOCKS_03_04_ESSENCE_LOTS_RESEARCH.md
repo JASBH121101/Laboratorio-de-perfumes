@@ -1,6 +1,6 @@
 # Checkpoint — JB Perfume Lab · Bloques 03–04
 
-Estado: implementación en la rama independiente; certificación CI pendiente de resultado de GitHub Actions para este commit.
+Estado: implementado y certificado por GitHub Actions en la rama independiente.
 
 Repositorio: JASBH121101/Laboratorio-de-perfumes
 Rama: feature/new-blocks-01-02-essence-catalog
@@ -41,9 +41,14 @@ Base heredada: 8f78d70a41f2ffb009fff9a34f749ff558a4bbf3
 - Guardado explícito de procedencia sin completar datos olfativos faltantes.
 - Integración y validación del shell PWA actualizado a shell-v54.
 
-## Certificación
+## Certificación aprobada
 
-Se marcará aprobada únicamente cuando el workflow real de GitHub Actions termine en SUCCESS.
+- GitHub Actions: Foundation quality — run #1241 (ID 47739955671), SUCCESS.
+- Commit certificado de implementación: 3c3fb8afa248f624d43d4f83697088725f55fcbe.
+- Resultado: 327/327 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- Sintaxis de módulos: aprobada.
+- Validación de estructura y shell PWA: aprobada.
+- La rama permanece separada de main; sin despliegue ni integración final.
 
 ## Siguiente paso
 
