@@ -1,10 +1,11 @@
 # Checkpoint — JB Perfume Lab · Bloques 11–12
 
-Estado: implementado en rama de funcionalidad; certificación CI pendiente al momento de este checkpoint.
+Estado: implementado y certificado por GitHub Actions en la rama de funcionalidad. La integración en main y el despliegue quedan reservados para el cierre conjunto del proyecto.
 
 Repositorio: JASBH121101/Laboratorio-de-perfumes  
 Rama: feature/new-blocks-01-02-essence-catalog  
-PR: #86 (abierto, sin fusionar)
+PR: #86 (abierto, sin fusionar)  
+Commit de implementación y reparación certificado: 866c595f9670f8cbee0d2683188676c0f027c2a1
 
 ## Bloque 11 — Conteo físico y conciliación
 
@@ -26,16 +27,30 @@ PR: #86 (abierto, sin fusionar)
 - Exportación CSV tabular y JSON con resumen, movimientos y detalle por presentación.
 - Protección frente a celdas CSV que comiencen con caracteres interpretables como fórmulas.
 
-## Límites
+## Reparación de CI
+
+Se corrigieron únicamente expectativas obsoletas de pruebas existentes:
+- Referencias de versión PWA actualizadas de shell-v57 a shell-v58, que es la versión declarada por el service worker de esta rama.
+- Expectativas de IndexedDB actualizadas de DB_VERSION=6 a DB_VERSION=7, que es la versión definida por el repositorio y contiene el almacén stocktakes.
+
+No se redujeron ni omitieron pruebas, ni se alteró la lógica funcional de los bloques para ocultar fallos.
+
+## Validación final
+
+- GitHub Actions Push — run #1292 (ID 47750459587): SUCCESS.
+- GitHub Actions Pull Request — run #1293 (ID 47750463574): SUCCESS.
+- En ambas ejecuciones: 348/348 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- Sintaxis de módulos del navegador: PASS.
+- Validador de estructura y PWA: PASS.
+- Service worker: shell-v58.
+- IndexedDB del catálogo de esencias: DB_VERSION=7.
+- Certificación ejecutada sobre el commit 866c595f9670f8cbee0d2683188676c0f027c2a1.
+
+## Límites y aceptación pendiente
 
 - El conteo físico y las observaciones son datos introducidos por el operador.
 - Un ajuste registra la diferencia informada; no determina por qué ocurrió.
 - La valoración refleja costos guardados, no precio de venta, utilidad, impuestos ni valor de mercado.
 - No se crea conexión remota, no se usa Neon/Supabase y no se realiza despliegue.
 - La aceptación visual en Chrome Android / PWA instalada queda pendiente.
-
-## Validación prevista
-
-- Pruebas de conciliación, entradas/salidas, prevención de conteo obsoleto, agregados de informe y exportación CSV segura.
-- Sintaxis de módulo, pruebas unitarias, validador de estructura/PWA y GitHub Actions sobre el commit final.
-- Shell PWA shell-v58 incluye el módulo local de control de inventario.
+- No fusionar PR #86 ni desplegar hasta que se complete el conjunto de bloques previsto y su aceptación final.
