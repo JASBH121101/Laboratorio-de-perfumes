@@ -265,3 +265,29 @@
     width: 100%;
   }
 }
+
+
+/* Maceration phase — adaptive evaluation window and production-lot sensory tracking. */
+.essence-maceration-section{margin-top:30px}
+.essence-maceration-card{min-width:0;padding:clamp(14px,2.4vw,20px);border:1px solid var(--line,rgba(255,255,255,.12));border-radius:15px;background:var(--surface,rgba(255,255,255,.035))}
+.essence-maceration-card form{display:grid;gap:9px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line,rgba(255,255,255,.1))}
+.essence-maceration-card form label{display:grid;gap:5px;font-size:.8rem;font-weight:650}
+.essence-maceration-card form input,.essence-maceration-card form select,.essence-maceration-card form textarea{width:100%;min-width:0;min-height:42px;padding:10px;border:1px solid var(--line,rgba(255,255,255,.15));border-radius:9px;background:var(--input,rgba(0,0,0,.12));color:var(--text,inherit);font:inherit;font-size:.9rem}
+.essence-maceration-card form textarea{resize:vertical}
+.essence-maceration-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.essence-maceration-form-grid label small{color:var(--muted,#a99fa6);font-weight:400}
+.essence-maceration-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+.essence-maceration-metrics>div{min-width:0;display:grid;gap:5px;padding:11px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px}
+.essence-maceration-metrics small{color:var(--muted,#a99fa6);font-size:.72rem}
+.essence-maceration-metrics strong{font-size:.9rem;overflow-wrap:anywhere}
+.essence-maceration-recommendation{margin-top:12px;padding:12px;border:1px solid rgba(201,167,119,.3);border-radius:10px;background:rgba(201,167,119,.06)}
+.essence-maceration-recommendation>strong{font-size:.84rem}
+.essence-maceration-recommendation ul{margin:8px 0 0;padding-left:19px;display:grid;gap:5px;color:var(--muted,#a99fa6);font-size:.78rem;line-height:1.5}
+.essence-maceration-history{display:grid;gap:8px;margin-top:14px}
+.essence-maceration-history h4,.essence-maceration-card form h4{margin:0;font-size:.9rem}
+.essence-maceration-history article{padding:10px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:9px}
+.essence-maceration-history article>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.essence-maceration-history article small{color:var(--muted,#a99fa6);font-size:.76rem}
+.essence-maceration-history article p{margin:7px 0 0;color:var(--text,inherit);font-size:.82rem;line-height:1.5}
+.essence-maceration-approved{padding:11px;border:1px solid rgba(56,161,105,.35);border-radius:9px;color:var(--text,inherit);font-size:.82rem;line-height:1.5}
+@media(max-width:700px){.essence-maceration-form-grid{grid-template-columns:1fr}.essence-maceration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.essence-maceration-card{padding:13px}}

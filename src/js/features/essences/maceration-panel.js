@@ -48,11 +48,12 @@ function renderRecord(record, now) {
     evaluations + extensionHistory + evaluationForm + extensionForm + '</article>';
 }
 
-export function renderMacerationPanel({ productions = [], macerations = [], now = new Date() } = {}) {
+export function renderMacerationPanel({ productions = [], macerations = [], error = "", now = new Date() } = {}) {
   const linked = new Set(macerations.map(item => item.productionId));
   const untracked = productions.filter(item => item.status === "executed" && !linked.has(item.id));
   const items = macerations.slice().sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate));
   return '<section class="essence-operations-section essence-production-section essence-maceration-section"><div class="essence-section-heading"><div><p class="eyebrow">FASE NUEVA · MACERACIÓN · BLOQUES 1–6</p><h2>Asesor y control de maceración por lote</h2><p>Cada fabricación ejecutada conserva su propio calendario, recomendación y evaluaciones, aunque se repita la misma fórmula.</p></div><span class="essence-step">' + items.length + ' lotes</span></div>' +
+    (error ? '<p class="essence-error" role="alert">' + escapeHtml(error) + '</p>' : "") +
     '<p class="essence-research-notice">La recomendación es una ventana inicial para programar pruebas, no un tiempo químicamente garantizado. La concentración, el perfil olfativo, la intensidad, la complejidad y el historial disponible orientan la evaluación. Solo una evaluación sensorial humana puede aprobar el lote; respetá siempre las fichas técnicas, SDS, IFRA y datos de estabilidad aplicables.</p>' +
     (untracked.length ? '<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">FABRICACIONES ANTERIORES</p><h3>Iniciar seguimiento pendiente</h3></div><span class="essence-step">' + untracked.length + '</span></div><div class="essence-production-list">' + untracked.map(renderUntracked).join("") + '</div>' : "") +
     '<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">TRAZABILIDAD POR LOTE</p><h3>Seguimientos registrados</h3></div><span class="essence-step">' + items.length + '</span></div>' +

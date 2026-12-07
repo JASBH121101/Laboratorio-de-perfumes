@@ -7,10 +7,12 @@ import { createProductionCostSheet, calculateProductionCostSheet } from "./produ
 import { createInventoryStocktake, buildInventoryReport, toInventoryCsv } from "./inventory-model.js";
 import { createEssenceBackup, parseEssenceBackup } from "./backup.js";
 import { auditEssenceLab } from "./audit.js";
+import { createMacerationBatch, evaluateMacerationBatch, extendMacerationBatch } from "./maceration-model.js";
+import { renderMacerationPanel } from "./maceration-panel.js";
 
 const app = document.querySelector("#app");
 const repo = createEssenceRepository();
-const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], stocktakes: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", stocktakeError: "", backupError: "", backupBusy: false, finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
+const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], stocktakes: [], macerations: [], macerationError: "", storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", stocktakeError: "", backupError: "", backupBusy: false, finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
 let root = null;
 let busy = false;
 
@@ -24,9 +26,23 @@ const cash = (v,c) => (c === "NIO" ? "C$" : "$") + new Intl.NumberFormat("es-NI"
 const today = () => new Date().toISOString().slice(0,10);
 const dateText = (v) => v ? new Date(v + "T00:00:00Z").toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "Sin fecha";
 
+function buildMacerationForProduction(production, intensity, unitsProduced) {
+  const families = [...new Set(production.components.map(component =>
+    state.essences.find(essence => essence.id === component.essenceId)?.olfactory.family || ""
+  ).filter(Boolean))];
+  const componentCount = production.components.length;
+  const complexity = componentCount <= 2 ? "simple" : componentCount <= 5 ? "moderate" : "complex";
+  const history = state.macerations.filter(item => item.status === "approved" &&
+    (item.formulaId === production.formulaId ||
+      item.productName.toLocaleLowerCase("es") === production.productName.toLocaleLowerCase("es")));
+  return createMacerationBatch(production, { families, intensity, complexity, unitsProduced }, history, { now: production.executedAt });
+}
+
+
+
 async function load() {
-  const [essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans(),repo.listFinishedStock(),repo.listCostSheets(),repo.listInventoryStocktakes()]);
-  Object.assign(state,{essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes,storageMode:repo.getStorageMode()});
+  const [essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes,macerations] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans(),repo.listFinishedStock(),repo.listCostSheets(),repo.listInventoryStocktakes(),repo.listMacerationBatches()]);
+  Object.assign(state,{essences,lots,documents,formulas,productions,finishedStock,costSheets,stocktakes,macerations,storageMode:repo.getStorageMode()});
   paint();
 }
 function renderDocuments() {
@@ -170,7 +186,7 @@ function renderBlock08() {
       return '<div class="essence-production-consumption"><div><strong>'+esc(essence?.identity.name||"Esencia")+'</strong><small>'+esc(lot?.lotCode||c.lotId)+' · Plan '+num(c.plannedMl)+' ml · Saldo actual '+num(lot?.remainingMl??0)+' ml</small></div><input type="hidden" name="lotId" value="'+esc(c.lotId)+'"><label>Consumo real (ml)<input name="actualMl" type="number" min="0" max="100000" step="0.001" required value="'+num(c.plannedMl)+'"></label></div>';
     }).join("");
     if(p.status==="executed")return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">EJECUTADA · '+esc(dateText(p.executedAt.slice(0,10)))+'</span><h3>'+esc(p.productName)+' · '+esc(p.batchCode)+'</h3></div><span class="essence-status">Historial cerrado</span></div><p>Volumen planificado: '+num(p.batchVolumeMl)+' ml · Volumen real: '+num(p.actualOutputMl)+' ml</p><div class="essence-table-scroll"><table><thead><tr><th>Esencia</th><th>Lote</th><th>Planificado</th><th>Consumido</th></tr></thead><tbody>'+components+'</tbody></table></div></article>';
-    return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">BLOQUE 08 · REGISTRAR EJECUCIÓN</span><h3>'+esc(p.productName)+' · '+esc(p.batchCode)+'</h3><p>Orden: '+num(p.batchVolumeMl)+' ml · Concentrado previsto: '+num(p.concentrateMl)+' ml</p></div><span class="essence-status">Pendiente</span></div><form data-production-execution data-production-id="'+esc(p.id)+'"><label for="production-output-'+esc(p.id)+'">Volumen real obtenido (ml)</label><input id="production-output-'+esc(p.id)+'" name="actualOutputMl" type="number" min="0.001" max="100000" step="0.001" required value="'+num(p.batchVolumeMl)+'"><div class="essence-production-consumptions">'+components+'</div><label for="production-execution-notes-'+esc(p.id)+'">Observaciones de ejecución</label><textarea id="production-execution-notes-'+esc(p.id)+'" name="notes" maxlength="700" rows="2">'+esc(p.notes)+'</textarea><p class="essence-storage-note">El saldo de cada lote se actualizará usando estos consumos reales, no los valores planificados.</p><div class="essence-form-actions"><button class="essence-primary" type="submit">Confirmar fabricación y descontar lotes</button></div></form></article>';
+    return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">BLOQUE 08 · REGISTRAR EJECUCIÓN</span><h3>'+esc(p.productName)+' · '+esc(p.batchCode)+'</h3><p>Orden: '+num(p.batchVolumeMl)+' ml · Concentrado previsto: '+num(p.concentrateMl)+' ml</p></div><span class="essence-status">Pendiente</span></div><form data-production-execution data-production-id="'+esc(p.id)+'"><label for="production-output-'+esc(p.id)+'">Volumen real obtenido (ml)</label><input id="production-output-'+esc(p.id)+'" name="actualOutputMl" type="number" min="0.001" max="100000" step="0.001" required value="'+num(p.batchVolumeMl)+'"><div class="essence-production-consumptions">'+components+'</div><label for="production-execution-notes-'+esc(p.id)+'">Observaciones de ejecución</label><textarea id="production-execution-notes-'+esc(p.id)+'" name="notes" maxlength="700" rows="2">'+esc(p.notes)+'</textarea><div class="essence-maceration-form-grid"><label>Intensidad general para maceración<select name="macerationIntensity" required><option value="medium" selected>Media</option><option value="soft">Suave</option><option value="intense">Intensa</option><option value="unknown">No especificada</option></select></label><label>Unidades elaboradas <small>Opcional</small><input name="unitsProduced" type="number" min="0" max="1000000" step="1" value="0"></label></div><p class="essence-storage-note">El saldo se actualizará con los consumos reales y se iniciará un seguimiento independiente para esta fabricación.</p><div class="essence-form-actions"><button class="essence-primary" type="submit">Confirmar fabricación y descontar lotes</button></div></form></article>';
   }).join("");
   return `<section class="essence-operations-section essence-production-section">
     <div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 08 · EJECUCIÓN</p><h2>Consumo real e historial</h2><p>Confirmá la cantidad consumida por lote y el volumen realmente obtenido.</p></div><span class="essence-step">08 / 14</span></div>
@@ -246,11 +262,11 @@ function renderBlock12(){
   return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 12 · INFORMES</p><h2>Resumen y valoración de inventario</h2><p>Consultá existencias, movimientos y costo registrado del producto disponible.</p></div><span class="essence-step">12 / 14</span></div><div class="essence-inventory-kpis"><div><small>Lotes</small><strong>'+s.batches+'</strong></div><div><small>Unidades disponibles</small><strong>'+s.unitsAvailable+'</strong></div><div><small>Unidades producidas</small><strong>'+s.unitsProduced+'</strong></div><div><small>Ventas registradas</small><strong>'+s.salesUnits+'</strong></div><div><small>Granel restante</small><strong>'+num(s.looseMl)+' ml</strong></div><div><small>Merma registrada</small><strong>'+num(s.shrinkageMl)+' ml</strong></div></div><div class="essence-inventory-value"><div><small>Valor disponible con costeo NIO</small><strong>'+money(s.stockValue.NIO,"NIO")+'</strong></div><div><small>Valor disponible con costeo USD</small><strong>'+money(s.stockValue.USD,"USD")+'</strong></div><p class="essence-storage-note">La valoración solo incluye lotes con ficha de costos guardada. NIO y USD permanecen separados; no se aplica tipo de cambio. Un lote sin costeo aporta C$0 / $0 a esta valoración, pero sigue apareciendo en existencias.</p></div><div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">DETALLE</p><h3>Producto disponible por presentación</h3></div><span class="essence-step">'+report.items.length+'</span></div>'+(rows?'<div class="essence-table-scroll"><table><thead><tr><th>Producto</th><th>Lote</th><th>Presentación</th><th>Stock</th><th>Valor NIO</th><th>Valor USD</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="essence-empty"><strong>Sin existencias registradas.</strong><p>El informe se completará al registrar producto terminado.</p></div>')+'<div class="essence-form-actions"><button type="button" class="essence-primary" data-inventory-export="csv">Exportar CSV</button><button type="button" class="essence-secondary" data-inventory-export="json">Exportar JSON</button></div><p class="essence-storage-note">Informe generado localmente: '+esc(dateText(report.generatedAt.slice(0,10)))+'. El CSV es tabular y el JSON conserva resumen, movimientos y detalle por presentación.</p></section>';
 }
 function renderBlock13(){
-  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 13 · RESPALDO Y RECUPERACIÓN</p><h2>Respaldo completo del laboratorio</h2><p>Protegé el catálogo, compras, documentos, formulaciones, fabricaciones e inventario en un archivo portátil.</p></div><span class="essence-step">13 / 14</span></div><div class="essence-backup-card"><div class="essence-backup-details"><strong>Incluye los 8 grupos de registros</strong><p>Se exportan perfiles, lotes, documentos y adjuntos, hojas de formulación, órdenes, fabricaciones, producto terminado, costos y conteos físicos. El respaldo se genera en este dispositivo y no se envía a ningún servidor.</p><p class="essence-storage-note">El archivo puede contener documentos privados de proveedores. Guardalo en un lugar seguro. El formato está versionado y valida los vínculos antes de restaurar.</p></div><div class="essence-form-actions"><button type="button" class="essence-primary" data-essence-backup-export '+(state.backupBusy?'disabled':'')+'>Exportar respaldo completo</button><label class="essence-secondary essence-file-button" for="essence-backup-file">Seleccionar respaldo JSON</label><input id="essence-backup-file" type="file" accept=".json,application/json" '+(state.backupBusy?'disabled':'')+'></div><p class="essence-storage-note">La restauración reemplaza todos los registros actuales de este módulo. Primero descargá un respaldo reciente. No se modifica el archivo creativo de 100 puntos.</p>'+(state.backupError?'<p class="essence-error" role="alert">'+esc(state.backupError)+'</p>':'')+'</div></section>';
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 13 · RESPALDO Y RECUPERACIÓN</p><h2>Respaldo completo del laboratorio</h2><p>Protegé el catálogo, compras, documentos, formulaciones, fabricaciones e inventario en un archivo portátil.</p></div><span class="essence-step">13 / 14</span></div><div class="essence-backup-card"><div class="essence-backup-details"><strong>Incluye los 9 grupos de registros</strong><p>Se exportan perfiles, lotes, documentos y adjuntos, hojas de formulación, órdenes, fabricaciones, producto terminado, costos, conteos físicos y seguimientos de maceración. El respaldo se genera en este dispositivo y no se envía a ningún servidor.</p><p class="essence-storage-note">El archivo puede contener documentos privados de proveedores. Guardalo en un lugar seguro. El formato está versionado y valida los vínculos antes de restaurar.</p></div><div class="essence-form-actions"><button type="button" class="essence-primary" data-essence-backup-export '+(state.backupBusy?'disabled':'')+'>Exportar respaldo completo</button><label class="essence-secondary essence-file-button" for="essence-backup-file">Seleccionar respaldo JSON</label><input id="essence-backup-file" type="file" accept=".json,application/json" '+(state.backupBusy?'disabled':'')+'></div><p class="essence-storage-note">La restauración reemplaza todos los registros actuales de este módulo. Primero descargá un respaldo reciente. No se modifica el archivo creativo de 100 puntos.</p>'+(state.backupError?'<p class="essence-error" role="alert">'+esc(state.backupError)+'</p>':'')+'</div></section>';
 }
 function renderBlock14(){
-  const report=auditEssenceLab({essences:state.essences,lots:state.lots,documents:state.documents,formulas:state.formulas,productions:state.productions,finishedStock:state.finishedStock,costSheets:state.costSheets,stocktakes:state.stocktakes});
-  const names={essences:"Esencias",lots:"Lotes",documents:"Documentos",formulas:"Formulaciones",productions:"Órdenes y fabricaciones",finishedStock:"Inventario terminado",costSheets:"Fichas de costos",stocktakes:"Conteos físicos"};
+  const report=auditEssenceLab({essences:state.essences,lots:state.lots,documents:state.documents,formulas:state.formulas,productions:state.productions,finishedStock:state.finishedStock,costSheets:state.costSheets,stocktakes:state.stocktakes,macerations:state.macerations});
+  const names={essences:"Esencias",lots:"Lotes",documents:"Documentos",formulas:"Formulaciones",productions:"Órdenes y fabricaciones",finishedStock:"Inventario terminado",costSheets:"Fichas de costos",stocktakes:"Conteos físicos",macerations:"Lotes de maceración"};
   const counts=Object.entries(report.counts).map(([key,value])=>'<div><small>'+esc(names[key]||key)+'</small><strong>'+value+'</strong></div>').join("");
   const issues=report.issues.length?'<ul class="essence-audit-list essence-audit-errors">'+report.issues.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>':'<p class="essence-stock-ok">No se detectaron vínculos rotos ni registros inválidos entre los módulos.</p>';
   const warnings=report.warnings.length?'<ul class="essence-audit-list">'+report.warnings.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>':'<p class="essence-storage-note">No hay pendientes operativos informativos detectados.</p>';
@@ -267,7 +283,7 @@ function downloadInventoryFile(content,fileName,mime){
 function paint() {
   if(!root)return;
   if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12()+renderBlock13()+renderBlock14();
+  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10()+renderBlock11()+renderBlock12()+renderBlock13()+renderBlock14()+renderMacerationPanel({productions:state.productions,macerations:state.macerations,error:state.macerationError});
   updatePreview();
 }
 function ensureMounted() {
@@ -279,7 +295,19 @@ function ensureMounted() {
 }
 
 app.addEventListener("submit",async(event)=>{
-  if(event.target.matches("[data-inventory-stocktake-form]")){
+  if(event.target.matches("[data-maceration-start]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{const production=state.productions.find(item=>item.id===form.dataset.productionId);if(!production)throw new Error("No se encontró la fabricación ejecutada.");const data=new FormData(form);await repo.putMacerationBatch(buildMacerationForProduction(production,data.get("intensity"),Number(data.get("unitsProduced")||0)));state.macerationError="";await load();}
+    catch(error){state.macerationError=error.message||"No se pudo iniciar el seguimiento.";paint();}
+  } else if(event.target.matches("[data-maceration-evaluation]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{const record=state.macerations.find(item=>item.id===form.dataset.macerationId);if(!record)throw new Error("No se encontró el lote de maceración.");const data=new FormData(form);await repo.putMacerationBatch(evaluateMacerationBatch(record,{decision:data.get("decision"),notes:data.get("notes"),sensoryChanges:data.get("sensoryChanges")}));state.macerationError="";await load();}
+    catch(error){state.macerationError=error.message||"No se pudo guardar la evaluación.";paint();}
+  } else if(event.target.matches("[data-maceration-extension]")){
+    event.preventDefault();const form=event.target;if(!form.reportValidity())return;
+    try{const record=state.macerations.find(item=>item.id===form.dataset.macerationId);if(!record)throw new Error("No se encontró el lote de maceración.");const data=new FormData(form);await repo.putMacerationBatch(extendMacerationBatch(record,{addedDays:Number(data.get("addedDays")),reason:data.get("reason")}));state.macerationError="";await load();}
+    catch(error){state.macerationError=error.message||"No se pudo ampliar la ventana.";paint();}
+  } else if(event.target.matches("[data-inventory-stocktake-form]")){
     event.preventDefault();const form=event.target;if(!form.reportValidity())return;
     try{
       const batch=state.finishedStock.find(item=>item.id===form.dataset.stockId);if(!batch)throw new Error("No se encontró el lote para contar.");
@@ -348,7 +376,9 @@ app.addEventListener("submit",async(event)=>{
     try{
       const data=new FormData(form),lotIds=data.getAll("lotId"),amounts=data.getAll("actualMl");
       const actualConsumptions=lotIds.map((lotId,i)=>({lotId,consumedMl:Number(amounts[i])}));
-      await repo.executeProductionPlan(form.dataset.productionId,{actualOutputMl:Number(data.get("actualOutputMl")),actualConsumptions});
+      const executed=await repo.executeProductionPlan(form.dataset.productionId,{actualOutputMl:Number(data.get("actualOutputMl")),actualConsumptions});
+      try{await repo.putMacerationBatch(buildMacerationForProduction(executed,data.get("macerationIntensity"),Number(data.get("unitsProduced")||0)));state.macerationError="";}
+      catch(macerationFailure){await load();state.productionError="La fabricación quedó registrada, pero el seguimiento no se creó automáticamente: "+(macerationFailure.message||"error inesperado")+". Iniciá el control desde la sección de maceración.";paint();return;}
       state.productionError="";await load();
     }catch(error){state.productionError=error.message||"No se pudo registrar la fabricación.";paint();}
   } else if(event.target.id==="essence-document-form"){
