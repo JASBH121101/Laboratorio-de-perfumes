@@ -58,6 +58,9 @@ const archiveRepository = createArchiveRepository();
 let mixingState = loadMixDraft() ?? createMixState();
 let analysisDirection = "balanced";
 let evolutionStage = "opening";
+let mobileNavigationOpen = false;
+let focusMainAfterNavigation = false;
+let previousBodyOverflow = "";
 let archiveState = {
   creations: [],
   selectedCreationId: null,
@@ -270,6 +273,39 @@ function safeFilename(value) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 48) || "jb-perfume-lab";
+}
+
+function openMobileNavigation() {
+  const drawer = appRoot.querySelector("#mobile-navigation");
+  const backdrop = appRoot.querySelector(".mobile-drawer-backdrop");
+  const trigger = appRoot.querySelector("[data-action='toggle-navigation']");
+  if (!drawer || !backdrop || mobileNavigationOpen) return;
+  mobileNavigationOpen = true;
+  previousBodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  drawer.classList.add("is-open");
+  drawer.removeAttribute("inert");
+  drawer.setAttribute("aria-hidden", "false");
+  backdrop.classList.add("is-open");
+  backdrop.setAttribute("aria-hidden", "false");
+  trigger?.setAttribute("aria-expanded", "true");
+  drawer.querySelector("[data-nav]")?.focus();
+}
+
+function closeMobileNavigation({ restoreFocus = true } = {}) {
+  const drawer = appRoot.querySelector("#mobile-navigation");
+  const backdrop = appRoot.querySelector(".mobile-drawer-backdrop");
+  const trigger = appRoot.querySelector("[data-action='toggle-navigation']");
+  if (!drawer || !mobileNavigationOpen) return;
+  mobileNavigationOpen = false;
+  document.body.style.overflow = previousBodyOverflow;
+  drawer.classList.remove("is-open");
+  drawer.setAttribute("aria-hidden", "true");
+  drawer.setAttribute("inert", "");
+  backdrop?.classList.remove("is-open");
+  backdrop?.setAttribute("aria-hidden", "true");
+  trigger?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) trigger?.focus();
 }
 
 function render() {
@@ -608,6 +644,17 @@ appRoot.addEventListener("change", async (event) => {
 });
 
 appRoot.addEventListener("click", async (event) => {
+  const navigationAction = event.target.closest("[data-action]")?.dataset.action;
+  if (navigationAction === "toggle-navigation") {
+    if (mobileNavigationOpen) closeMobileNavigation();
+    else openMobileNavigation();
+    return;
+  }
+  if (navigationAction === "close-navigation") {
+    closeMobileNavigation();
+    return;
+  }
+
   const similarityTarget = event.target.closest("[data-similarity-select]");
   if (similarityTarget) {
     fragranceSimilarityState.selectedReferenceId = similarityTarget.dataset.similaritySelect;
@@ -621,7 +668,15 @@ appRoot.addEventListener("click", async (event) => {
   if (navTarget) {
     event.preventDefault();
     const target = navTarget.getAttribute("data-nav");
-    window.location.hash = target === "home" ? "#home" : `#${target}`;
+    const destination = target === "home" ? "#home" : `#${target}`;
+    if (mobileNavigationOpen) {
+      if (window.location.hash === destination) closeMobileNavigation();
+      else {
+        focusMainAfterNavigation = true;
+        closeMobileNavigation({ restoreFocus: false });
+      }
+    }
+    window.location.hash = destination;
     return;
   }
 
@@ -1062,6 +1117,29 @@ appRoot.addEventListener("drop", (event) => {
   addNoteToMix(event.dataTransfer?.getData("text/plain"));
 });
 
+document.addEventListener("keydown", (event) => {
+  if (!mobileNavigationOpen) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeMobileNavigation();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const drawer = appRoot.querySelector("#mobile-navigation");
+  const focusable = [...(drawer?.querySelectorAll("a[href], button:not([disabled])") || [])]
+    .filter((element) => !element.hasAttribute("hidden"));
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
 document.addEventListener("click", (event) => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "apply-update") pwa.applyUpdate();
@@ -1071,7 +1149,14 @@ document.addEventListener("click", (event) => {
   }
 });
 
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  closeMobileNavigation({ restoreFocus: false });
+  render();
+  if (focusMainAfterNavigation) {
+    focusMainAfterNavigation = false;
+    appRoot.querySelector("#main-content")?.focus({ preventScroll: true });
+  }
+});
 
 try {
   const savedTheme = localStorage.getItem("jb-vpl-theme");

@@ -102,6 +102,7 @@ export function renderPage(activeView = "home", libraryState = {}, mixingState =
   return `
     <div class="app-shell">
       <header class="topbar">
+        <button class="mobile-menu-trigger" type="button" data-action="toggle-navigation" aria-controls="mobile-navigation" aria-expanded="false" aria-label="Abrir menú"><span aria-hidden="true">☰</span></button>
         <a class="brand" href="#home" data-nav="home" aria-label="JB Perfume Lab, inicio">
           <img class="brand-logo" src="./assets/brand-logo.svg" alt="Perfumería JB">
           <span class="brand-type"><strong>JB</strong><small>PERFUME LAB</small></span>
@@ -117,7 +118,15 @@ export function renderPage(activeView = "home", libraryState = {}, mixingState =
         <aside class="sidebar"><div class="sidebar-label">WORKSPACE</div><nav aria-label="Navegación principal">${navItems.map(item => navLink(item, current)).join("")}</nav><div class="sidebar-bottom"><span class="sidebar-line"></span><small>FORMULACIÓN CONCEPTUAL<br>Y DESARROLLO CREATIVO</small><span class="sidebar-version">JB PERFUME LAB · V1.0</span></div></aside>
         <main class="main-content" id="main-content" tabindex="-1">${content}</main>
       </div>
-      <nav class="mobile-nav" aria-label="Navegación móvil">${navItems.map(item => navLink(item, current, true)).join("")}</nav>
+      <button class="mobile-drawer-backdrop" type="button" data-action="close-navigation" aria-label="Cerrar menú" aria-hidden="true" tabindex="-1"></button>
+      <aside class="mobile-drawer" id="mobile-navigation" role="dialog" aria-modal="true" aria-labelledby="mobile-navigation-title" aria-hidden="true" inert>
+        <div class="mobile-drawer-head">
+          <div><p class="eyebrow" id="mobile-navigation-title">MENÚ PRINCIPAL</p><strong>JB PERFUME LAB</strong></div>
+          <button class="mobile-drawer-close" type="button" data-action="close-navigation" aria-label="Cerrar menú">×</button>
+        </div>
+        <nav class="mobile-drawer-nav" aria-label="Navegación principal móvil">${navItems.map(item => navLink(item, current)).join("")}</nav>
+        <div class="mobile-drawer-footer"><span class="sidebar-line"></span><small>FORMULACIÓN CONCEPTUAL<br>Y DESARROLLO CREATIVO</small></div>
+      </aside>
       <footer class="app-footer"><span>JB PERFUME LAB</span><span>ANÁLISIS CONCEPTUAL · NO QUÍMICO</span></footer>
     </div>
   `;
