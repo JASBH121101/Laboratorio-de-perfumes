@@ -91,7 +91,7 @@ export function renderEssenceView(state = {}) {
             <label for="essence-base">Notas de fondo <small>Separadas por coma</small></label>
             <textarea id="essence-base" name="baseNotes" rows="2" placeholder="Notas de fondo">${esc(terms(notes.base))}</textarea>
             <label for="essence-description">Descripción / observaciones</label>
-            <textarea id="essence-description" name="description" rows="3" maxlength="1200" placeholder="Anotá la información del proveedor o tus observaciones, sin mezclar datos no confirmados.">${esc(profile.description)}</textarea>
+            <textarea id="essence-description" name="description" rows="3" maxlength="1200" placeholder="Datos del proveedor u observaciones.">${esc(profile.description)}</textarea>
             </details>
             <div class="essence-form-actions"><button class="essence-primary" type="submit">${editing ? "Guardar cambios" : "＋ Guardar esencia"}</button>
               ${editing ? '<button class="essence-secondary" type="button" data-cancel-essence>Cancelar</button>' : ""}</div>

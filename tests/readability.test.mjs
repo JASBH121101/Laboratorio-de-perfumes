@@ -28,9 +28,9 @@ test("the application base text size is 16px with comfortable line spacing", asy
   assert.match(css, /body\s*\{[^}]*line-height:\s*1\.55/);
 });
 
-test("PWA cache version advances so installed Android clients refresh the typography", async () => {
+test("PWA cache version advances so installed Android clients refresh app assets", async () => {
   const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /shell-v60/);
+  assert.match(sw, /shell-v61/);
   assert.doesNotMatch(sw, /shell-v47/);
 });
 

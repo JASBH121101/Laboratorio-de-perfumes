@@ -349,3 +349,84 @@
  .essence-form-actions button{flex:1 1 auto}
  .essence-maceration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Lower blocks: remove nested card outlines without changing typography. */
+.essence-operations-section .essence-production-list { gap: 0; }
+.essence-operations-section .essence-production-card {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.essence-operations-section .essence-finished-row,
+.essence-operations-section .essence-finished-line,
+.essence-operations-section .essence-cost-input,
+.essence-operations-section .essence-stocktake-row {
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.09));
+  border-radius: 0;
+  background: transparent;
+}
+.essence-operations-section .essence-cost-summary>div,
+.essence-operations-section .essence-inventory-kpis>div,
+.essence-operations-section .essence-inventory-value>div,
+.essence-operations-section .essence-audit-counts>div {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.09));
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.essence-operations-section .essence-stocktake-history article {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.09));
+  border-radius: 0;
+}
+.essence-operations-section .essence-cost-result h4,
+.essence-operations-section .essence-production-card form h4 { margin-top: 10px; }
+.essence-operations-section .essence-backup-card,
+.essence-operations-section .essence-audit-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.essence-operations-section .essence-maceration-metrics>div {
+  padding: 7px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.09));
+  border-radius: 0;
+  background: transparent;
+}
+.essence-operations-section .essence-maceration-recommendation {
+  padding: 8px 0;
+  border: 0;
+  border-left: 2px solid rgba(201,167,119,.45);
+  border-radius: 0;
+  background: transparent;
+}
+.essence-operations-section .essence-maceration-actions,
+.essence-operations-section .essence-maceration-history {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 0;
+}
+.essence-operations-section .essence-maceration-history article {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.08));
+  border-radius: 0;
+}
+@media(max-width:700px) {
+  .essence-operations-section .essence-production-card { padding: 10px 0; }
+  .essence-operations-section .essence-backup-card,
+  .essence-operations-section .essence-audit-card { padding: 0; }
+}
