@@ -59,9 +59,8 @@ function renderLots() {
   const cards = state.lots.map(renderLotCard).join("");
   const parts = [
     '<section class="essence-operations-section">',
-    '<div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 03 · COMPRAS E INVENTARIO</p>',
-    "<h2>Compras y lotes</h2></div>",
-    '<span class="essence-step">03 / 14</span></div>',
+    '<div class="essence-section-heading"><div><p class="eyebrow">COMPRAS DE MATERIAS PRIMAS</p>',
+    "<h2>Compras y lotes de esencias</h2></div>",
     '<div class="essence-lot-workspace"><form id="essence-lot-form" class="essence-form-panel">',
     "<h3>", editing ? "Editar lote" : "Registrar compra", "</h3>",
     '<label for="lot-essence">Esencia <span>*</span></label><select id="lot-essence" name="essenceId" required>',
@@ -122,9 +121,8 @@ function renderResearch() {
   const sourceUrl = state.chosen?.url ?? "";
   return [
     '<section class="essence-research-section"><div class="essence-section-heading"><div>',
-    '<p class="eyebrow">BLOQUE 04 · FUENTES GRATUITAS</p><h2>Investigación y actualización manual</h2>',
+    '<p class="eyebrow">FUENTES Y PROCEDENCIA</p><h2>Investigación de esencias</h2>',
     "<p>Consultá fuentes públicas y elegí manualmente qué registrar.</p></div>",
-    '<span class="essence-step">04 / 14</span></div>',
     '<p class="essence-research-notice">La búsqueda consulta Wikipedia sin clave ni costo. Es una fuente informativa, no una ficha IFRA ni un certificado de proveedor o de seguridad. Los resultados no modifican notas automáticamente.</p>',
     '<div class="essence-research-workspace"><form id="essence-research-form" class="essence-form-panel">',
     '<label for="research-essence">Esencia</label><select name="essenceId" id="research-essence" required>',
@@ -152,7 +150,7 @@ function paint() {
   if (!host) return;
   host.innerHTML = state.essences.length ?
     renderLots() + renderResearch() :
-    '<section class="essence-operations-section"><h2>Bloques 03–04</h2><p>Primero registrá una esencia para poder asociar compras o buscar fuentes.</p></section>';
+    '<section class="essence-operations-section essence-empty-context"><div class="essence-section-heading"><div><p class="eyebrow">GESTIÓN DE MATERIAS PRIMAS</p><h2>Compras e investigación</h2></div></div><p>Registrá una esencia en el catálogo para asociar compras, lotes y fuentes de información.</p></section>';
 }
 
 async function attach(root) {
