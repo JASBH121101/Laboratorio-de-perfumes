@@ -28,7 +28,7 @@ test("essence sections use descriptive names instead of internal block numbers",
     "Respaldo y restauración",
     "Auditoría del laboratorio",
     "Seguimiento de maceración por lote"
-  ]) assert.ok(joined.includes(label), \`Missing descriptive section name: \${label}\`);
+  ]) assert.ok(joined.includes(label), "Missing descriptive section name: " + label);
 });
 
 test("essence workflow sections have clear outer panels and distinct headers", async () => {
