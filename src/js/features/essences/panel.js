@@ -62,15 +62,17 @@ export function renderEssenceView(state = {}) {
       </section>
       <div class="essence-boundary-note"><strong>Datos declarados; no equivalen a una ficha técnica certificada.</strong></div>
       ${state.error ? '<p class="essence-error" role="alert">' + esc(state.error) + "</p>" : ""}
-      <div class="essence-workspace">
-        <section class="essence-form-panel">
+      <div class="essence-workspace essence-catalog-accordions">
+        <details class="essence-catalog-accordion" data-essence-accordion="catalog-form" ${editing || state.showEssenceForm ? "open" : ""}>
+          <summary><span><strong>${editing ? "Editar esencia" : "Registrar esencia"}</strong><small>Datos básicos y perfil olfativo</small></span></summary>
+          <section class="essence-form-panel">
           <div class="essence-panel-heading"><div><p class="eyebrow">${editing ? "EDITAR REGISTRO" : "NUEVA MATERIA PRIMA"}</p>
             <h2>${editing ? "Actualizar esencia" : "Registrar esencia"}</h2></div></div>
           <form id="essence-form">
             <label for="essence-name">Nombre de la esencia <span>*</span></label>
             <input id="essence-name" name="name" type="text" maxlength="90" required value="${esc(identity.name)}" placeholder="Ej. Santal 33">
             <label for="essence-supplier">Proveedor</label>
-            <input id="essence-supplier" name="supplierName" type="text" maxlength="100" value="${esc(identity.supplierName)}" placeholder="Nombre del proveedor">
+            <input id="essence-supplier" name="supplierName" type="text" maxlength="100" value="${esc(identity.supplierName)}">
             <label for="essence-reference">Perfume de referencia / inspiración</label>
             <input id="essence-reference" name="referencePerfume" type="text" maxlength="120" value="${esc(identity.referencePerfume)}" placeholder="Ej. Le Labo Santal 33">
             <label for="essence-audience">Público objetivo</label>
@@ -85,26 +87,30 @@ export function renderEssenceView(state = {}) {
             <label for="essence-accords">Acordes principales <small>Separados por coma</small></label>
             <input id="essence-accords" name="accords" type="text" value="${esc(terms(profile.accords))}" placeholder="Amaderado, cremoso, cálido">
             <label for="essence-top">Notas de salida <small>Separadas por coma</small></label>
-            <textarea id="essence-top" name="topNotes" rows="2" placeholder="Notas de salida">${esc(terms(notes.top))}</textarea>
+            <textarea id="essence-top" name="topNotes" rows="2">${esc(terms(notes.top))}</textarea>
             <label for="essence-heart">Notas de corazón <small>Separadas por coma</small></label>
-            <textarea id="essence-heart" name="heartNotes" rows="2" placeholder="Notas de corazón">${esc(terms(notes.heart))}</textarea>
+            <textarea id="essence-heart" name="heartNotes" rows="2">${esc(terms(notes.heart))}</textarea>
             <label for="essence-base">Notas de fondo <small>Separadas por coma</small></label>
-            <textarea id="essence-base" name="baseNotes" rows="2" placeholder="Notas de fondo">${esc(terms(notes.base))}</textarea>
+            <textarea id="essence-base" name="baseNotes" rows="2">${esc(terms(notes.base))}</textarea>
             <label for="essence-description">Descripción / observaciones</label>
-            <textarea id="essence-description" name="description" rows="3" maxlength="1200" placeholder="Datos del proveedor u observaciones.">${esc(profile.description)}</textarea>
+            <textarea id="essence-description" name="description" rows="3" maxlength="1200">${esc(profile.description)}</textarea>
             </details>
             <div class="essence-form-actions"><button class="essence-primary" type="submit">${editing ? "Guardar cambios" : "＋ Guardar esencia"}</button>
               ${editing ? '<button class="essence-secondary" type="button" data-cancel-essence>Cancelar</button>' : ""}</div>
           </form>
-        </section>
-        <section class="essence-catalog-panel">
+          </section>
+        </details>
+        <details class="essence-catalog-accordion" data-essence-accordion="catalog-list">
+          <summary><span><strong>Mis esencias</strong><small>${(state.essences ?? []).length} registradas</small></span></summary>
+          <section class="essence-catalog-panel">
           <div class="essence-panel-heading"><div><p class="eyebrow">BIBLIOTECA PERSONAL</p><h2>Mis esencias</h2></div>
             <button class="essence-new-button" type="button" data-new-essence>＋ Nueva</button></div>
           <label class="essence-search-label" for="essence-search">Buscar esencia</label>
-          <input id="essence-search" type="search" value="${esc(state.query ?? "")}" placeholder="Buscar esencia…" autocomplete="off">
+          <input id="essence-search" type="search" value="${esc(state.query ?? "")}" autocomplete="off">
           <div id="essence-catalog-results">${renderEssenceCatalogResults(state)}</div>
           <p class="essence-storage-note">Guardado local · ${esc(state.storageMode ?? "local")}</p>
-        </section>
+          </section>
+        </details>
       </div>
     </div>
   `;

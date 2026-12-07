@@ -477,3 +477,171 @@
     margin-bottom: 15px;
   }
 }
+
+
+/* Compact form controls: softer surfaces, less padding, preserved type scale. */
+#essence-form,#essence-lot-form,#essence-research-form,#essence-provenance-form,
+#essence-document-form,#essence-formula-form { gap: 5px; }
+#essence-form label,#essence-lot-form label,#essence-research-form label,
+#essence-provenance-form label,#essence-document-form label,#essence-formula-form label {
+  margin-top: 4px;
+}
+#essence-form input,#essence-form select,#essence-form textarea,#essence-search,
+#essence-lot-form input,#essence-lot-form select,#essence-lot-form textarea,
+#essence-research-form input,#essence-research-form select,
+#essence-provenance-form input,#essence-provenance-form select,
+#essence-document-form input,#essence-document-form select,#essence-document-form textarea,
+#essence-formula-form input,#essence-formula-form select,
+.essence-production-card form input,.essence-production-card form select,.essence-production-card form textarea,
+.essence-cost-input input,.essence-cost-input select,
+.essence-finished-line form input,.essence-finished-line form select,
+.essence-stocktake-row input,.essence-maceration-card form input,
+.essence-maceration-card form select,.essence-maceration-card form textarea {
+  min-height: 46px;
+  padding: 8px 11px;
+  border: 0;
+  border-bottom: 1px solid rgba(255,255,255,.16);
+  border-radius: 7px 7px 4px 4px;
+  background: rgba(255,255,255,.025);
+  box-shadow: none;
+}
+#essence-form textarea,#essence-lot-form textarea,#essence-document-form textarea,
+.essence-production-card form textarea,.essence-maceration-card form textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+#essence-form input:focus,#essence-form select:focus,#essence-form textarea:focus,
+#essence-lot-form input:focus,#essence-lot-form select:focus,#essence-lot-form textarea:focus,
+#essence-research-form input:focus,#essence-provenance-form input:focus,
+#essence-document-form input:focus,#essence-document-form select:focus,
+#essence-formula-form input:focus,#essence-formula-form select:focus,
+.essence-production-card form input:focus,.essence-production-card form select:focus,
+.essence-maceration-card form input:focus,.essence-maceration-card form select:focus,
+.essence-maceration-card form textarea:focus {
+  outline: 2px solid rgba(217,178,124,.28);
+  outline-offset: 1px;
+  border-bottom-color: rgba(217,178,124,.8);
+}
+#essence-form label,#essence-lot-form label,#essence-research-form label,
+#essence-provenance-form label,#essence-document-form label,#essence-formula-form label {
+  line-height: 1.35;
+}
+
+/* First level: main catalog actions. */
+.essence-catalog-accordions { display: grid; align-items: start; gap: 10px; }
+.essence-catalog-accordion,.essence-workflow-category {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(217,178,124,.26);
+  border-left: 3px solid rgba(217,178,124,.68);
+  border-radius: 13px;
+  background: linear-gradient(145deg,rgba(217,178,124,.045),var(--surface,#211a20) 62%);
+}
+.essence-catalog-accordion > summary,.essence-workflow-category > summary {
+  min-height: 54px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.essence-catalog-accordion > summary::-webkit-details-marker,
+.essence-workflow-category > summary::-webkit-details-marker,
+.essence-workflow-item > summary::-webkit-details-marker { display: none; }
+.essence-catalog-accordion > summary > span:first-child,
+.essence-workflow-category > summary > span:first-child,
+.essence-workflow-item > summary > span:first-child { min-width: 0; display: grid; gap: 3px; }
+.essence-catalog-accordion > summary strong,.essence-workflow-category > summary strong {
+  color: var(--text,inherit);
+  font-weight: 700;
+}
+.essence-catalog-accordion > summary small,.essence-workflow-category > summary small,
+.essence-workflow-item > summary small {
+  color: var(--muted,#a99fa6);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.essence-catalog-accordion > summary::after,.essence-workflow-category > summary::after,
+.essence-workflow-item > summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  color: var(--accent,#d9b27c);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.essence-catalog-accordion[open] > summary::after,
+.essence-workflow-category[open] > summary::after,
+.essence-workflow-item[open] > summary::after { content: "−"; }
+.essence-catalog-accordion[open] > summary { border-bottom: 1px solid rgba(217,178,124,.18); }
+.essence-catalog-accordion > .essence-form-panel,
+.essence-catalog-accordion > .essence-catalog-panel {
+  margin: 0;
+  padding: 10px 13px 13px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.essence-catalog-accordion .essence-panel-heading { display: none; }
+.essence-catalog-accordion #essence-form { gap: 5px; }
+.essence-catalog-accordion .essence-form-actions { margin-top: 6px; }
+
+/* Second level: tap a category, then open only the task you need. */
+.essence-workflow-menu { display: grid; gap: 9px; margin: 12px 0 24px; }
+.essence-workflow-category-content { display: grid; gap: 0; padding: 0 10px 9px; }
+.essence-workflow-item { min-width: 0; border-top: 1px solid rgba(255,255,255,.09); }
+.essence-workflow-item > summary {
+  min-height: 46px;
+  padding: 9px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.essence-workflow-item > summary strong { color: var(--text,inherit); font-weight: 650; }
+.essence-workflow-item > summary small { font-size: 14px; }
+.essence-workflow-item-content { padding: 0 8px 10px; }
+.essence-workflow-item-content > .essence-operations-section,
+.essence-workflow-item-content > .essence-research-section {
+  margin: 0;
+  padding: 7px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.essence-workflow-item-content > .essence-operations-section > .essence-section-heading:first-child,
+.essence-workflow-item-content > .essence-research-section > .essence-section-heading:first-child {
+  display: none;
+}
+.essence-workflow-item-content .essence-form-panel,
+.essence-workflow-item-content .essence-catalog-panel {
+  padding: 11px;
+}
+.essence-accordion-count {
+  flex: 0 0 auto;
+  color: var(--accent,#d9b27c);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.essence-workflow-empty {
+  margin: 0;
+  padding: 9px 12px 13px;
+  color: var(--muted,#a99fa6);
+  font-size: 14px;
+}
+@media(max-width:700px) {
+  .essence-catalog-accordions { grid-template-columns: 1fr; gap: 9px; }
+  .essence-catalog-accordion > summary,.essence-workflow-category > summary { min-height: 50px; padding: 10px 12px; }
+  .essence-catalog-accordion > .essence-form-panel,
+  .essence-catalog-accordion > .essence-catalog-panel { padding: 9px 10px 11px; }
+  .essence-workflow-menu { gap: 8px; margin-top: 9px; }
+  .essence-workflow-category-content { padding: 0 8px 7px; }
+  .essence-workflow-item-content { padding: 0 5px 8px; }
+  .essence-workflow-item-content > .essence-operations-section,
+  .essence-workflow-item-content > .essence-research-section { padding-top: 5px; }
+}

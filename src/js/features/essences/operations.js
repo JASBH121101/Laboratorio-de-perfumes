@@ -122,8 +122,8 @@ function renderResearch() {
   return [
     '<section class="essence-research-section"><div class="essence-section-heading"><div>',
     '<p class="eyebrow">FUENTES Y PROCEDENCIA</p><h2>Investigación de esencias</h2>',
-    "<p>Consultá fuentes públicas y elegí manualmente qué registrar.</p></div>",
-    '<p class="essence-research-notice">La búsqueda consulta Wikipedia sin clave ni costo. Es una fuente informativa, no una ficha IFRA ni un certificado de proveedor o de seguridad. Los resultados no modifican notas automáticamente.</p>',
+    "<p>Elegí manualmente qué fuente guardar.</p></div>",
+    '<p class="essence-research-notice">Consulta pública orientativa; no sustituye documentos IFRA ni fichas del proveedor.</p>',
     '<div class="essence-research-workspace"><form id="essence-research-form" class="essence-form-panel">',
     '<label for="research-essence">Esencia</label><select name="essenceId" id="research-essence" required>',
     options, "</select>", '<label for="research-query">Búsqueda</label><input name="query" id="research-query" maxlength="180" required value="',
@@ -145,12 +145,31 @@ function renderResearch() {
   ].join("");
 }
 
+function renderWorkflowItem(key, title, hint, markup) {
+  return '<details class="essence-workflow-item" data-essence-accordion="' + key + '">' +
+    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span></summary>' +
+    '<div class="essence-workflow-item-content">' + markup + '</div></details>';
+}
+
+function renderWorkflowCategory(key, title, hint, content) {
+  return '<details class="essence-workflow-category" data-essence-accordion="' + key + '">' +
+    '<summary><span><strong>' + title + '</strong><small>' + hint + '</small></span><span class="essence-accordion-count">2 áreas</span></summary>' +
+    '<div class="essence-workflow-category-content">' + content + '</div></details>';
+}
+
 function paint() {
   const host = mountedRoot?.querySelector("#essence-operations");
   if (!host) return;
-  host.innerHTML = state.essences.length ?
-    renderLots() + renderResearch() :
-    '<section class="essence-operations-section essence-empty-context"><div class="essence-section-heading"><div><p class="eyebrow">GESTIÓN DE MATERIAS PRIMAS</p><h2>Compras e investigación</h2></div></div><p>Registrá una esencia en el catálogo para asociar compras, lotes y fuentes de información.</p></section>';
+  const openKeys = new Set([...host.querySelectorAll("details[data-essence-accordion][open]")]
+    .map(item => item.dataset.essenceAccordion));
+  const content = state.essences.length
+    ? renderWorkflowItem("purchases", "Compras y lotes", "Registrar compras y consultar saldos", renderLots()) +
+      renderWorkflowItem("research", "Investigación y procedencia", "Buscar fuentes y guardar referencias", renderResearch())
+    : '<p class="essence-workflow-empty">Registrá una esencia para habilitar compras, lotes e investigación.</p>';
+  host.innerHTML = renderWorkflowCategory("materials", "Materias primas", "Compras, lotes e investigación", content);
+  for (const item of host.querySelectorAll("details[data-essence-accordion]")) {
+    item.open = openKeys.has(item.dataset.essenceAccordion);
+  }
 }
 
 async function attach(root) {
