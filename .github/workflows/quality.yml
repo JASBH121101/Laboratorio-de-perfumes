@@ -41,6 +41,7 @@ jobs:
           node --check src/js/features/essences/production-model.js
           node --check src/js/features/essences/finished-stock-model.js
           node --check src/js/features/essences/production-cost-model.js
+          node --check src/js/features/essences/inventory-model.js
           node --check src/js/ui/views.js
           node --check src/js/core/navigation.js
           node --check src/js/core/pwa.js
