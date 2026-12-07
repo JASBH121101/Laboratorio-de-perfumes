@@ -1,6 +1,6 @@
 # Checkpoint — JB Perfume Lab · Bloques 13–14
 
-Estado: implementación funcional en rama de trabajo; certificación automatizada final pendiente de la ejecución posterior a este checkpoint.
+Estado: implementado y certificado por GitHub Actions en la rama de funcionalidad. La integración en main y el despliegue quedan reservados para el cierre conjunto del proyecto.
 
 Repositorio: JASBH121101/Laboratorio-de-perfumes  
 Rama: feature/new-blocks-01-02-essence-catalog  
@@ -45,6 +45,12 @@ Alcance: cierre de la nueva secuencia operativa de 14 bloques.
 - Los módulos de respaldo y auditoría están incluidos en el shell offline.
 - Workflow de GitHub Actions incorpora `node --check` para ambos módulos.
 - El validador estructural exige la integración de exportación/restauración, auditoría, pruebas y checkpoint.
+- Push — GitHub Actions #1322 (ID 47751332777): SUCCESS.
+- Pull Request — GitHub Actions #1323 (ID 47751338182): SUCCESS.
+- Ambas ejecuciones: 358/358 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- Sintaxis de módulos del navegador: PASS.
+- Validador de estructura y PWA: PASS.
+- Commit de funcionalidad certificado: `e80a1ffc13d9ecc036c39f0d80cc103571c6d65e`.
 - Pruebas específicas: serialización/restauración de adjuntos, rechazo de esquemas incompletos, restauración completa, referencias rotas, rollback localStorage y auditoría transversal.
 
 ## Límites y aceptación pendiente
