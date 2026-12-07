@@ -800,3 +800,70 @@
     padding: 10px;
   }
 }
+
+
+/* Mobile-first spacing correction: separate every accordion level clearly. */
+.essence-catalog-accordions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 16px;
+  gap: 16px;
+}
+.essence-catalog-accordion,
+.essence-workflow-category {
+  margin-block: 0;
+}
+.essence-workflow-menu {
+  display: grid;
+  gap: 14px;
+  row-gap: 14px;
+}
+.essence-workflow-category-content {
+  display: grid;
+  gap: 14px;
+  row-gap: 14px;
+  padding: 14px 12px 16px;
+}
+.essence-workflow-item {
+  margin: 0;
+  border: 1px solid rgba(217,178,124,.32);
+  border-left: 3px solid rgba(217,178,124,.72);
+  border-radius: 12px;
+  background: rgba(255,255,255,.035);
+}
+.essence-workflow-item + .essence-workflow-item {
+  margin-top: 0;
+}
+.essence-workflow-item > summary {
+  min-height: 58px;
+  padding: 13px 14px;
+}
+.essence-workflow-item-content {
+  padding: 13px 14px 14px;
+}
+@media(max-width:700px) {
+  .essence-catalog-accordions {
+    gap: 16px;
+    row-gap: 16px;
+  }
+  .essence-workflow-menu {
+    gap: 14px;
+    row-gap: 14px;
+    margin: 14px 0 24px;
+  }
+  .essence-workflow-category-content {
+    gap: 14px;
+    row-gap: 14px;
+    padding: 14px 10px 16px;
+  }
+  .essence-workflow-item {
+    border-radius: 12px;
+  }
+  .essence-workflow-item > summary {
+    min-height: 56px;
+    padding: 12px 13px;
+  }
+  .essence-workflow-item-content {
+    padding: 12px;
+  }
+}
