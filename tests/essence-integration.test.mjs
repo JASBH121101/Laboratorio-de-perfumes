@@ -20,11 +20,14 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.match(views, /id: "essences"/);
   assert.ok(index.includes("essences.css"));
   assert.ok(index.includes("essences/controller.js"));
-  assert.ok(sw.includes("shell-v53"));
+  assert.ok(sw.includes("shell-v54"));
   assert.ok(sw.includes("features/essences/model.js"));
   assert.ok(sw.includes("features/essences/repository.js"));
   assert.ok(sw.includes("features/essences/panel.js"));
   assert.ok(sw.includes("features/essences/controller.js"));
+  assert.ok(sw.includes("features/essences/operations.js"));
+  assert.ok(sw.includes("features/essences/research.js"));
+  assert.match(repository, /LOT_STORE_NAME/);
   assert.match(repository, /jb-perfume-lab-essence-catalog/);
   assert.match(controller, /data-delete-essence/);
 });

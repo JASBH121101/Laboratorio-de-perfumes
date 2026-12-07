@@ -33,6 +33,8 @@ jobs:
           node --check src/js/features/essences/repository.js
           node --check src/js/features/essences/panel.js
           node --check src/js/features/essences/controller.js
+          node --check src/js/features/essences/operations.js
+          node --check src/js/features/essences/research.js
           node --check src/js/ui/views.js
           node --check src/js/core/navigation.js
           node --check src/js/core/pwa.js

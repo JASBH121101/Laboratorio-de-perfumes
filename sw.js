@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "jb-virtual-perfume-lab-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v53`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v54`;
 
 const APP_SHELL = [
   "./",
@@ -24,6 +24,8 @@ const APP_SHELL = [
   "./src/js/features/essences/repository.js",
   "./src/js/features/essences/panel.js",
   "./src/js/features/essences/controller.js",
+  "./src/js/features/essences/operations.js",
+  "./src/js/features/essences/research.js",
   "./src/js/features/laboratory/mixing/state.js",
   "./src/js/features/laboratory/mixing/draft-storage.js",
   "./src/js/features/laboratory/mixing/panel.js",

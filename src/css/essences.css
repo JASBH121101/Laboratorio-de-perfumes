@@ -51,3 +51,31 @@
 @media(max-width:560px){.essence-form-panel,.essence-catalog-panel{padding:14px;border-radius:14px}.essence-card-head{display:grid}.essence-status{justify-self:start}.essence-card-facts,.essence-card-notes{grid-template-columns:1fr}.essence-card-notes{gap:10px}.essence-results-meta{align-items:flex-start;flex-direction:column;gap:3px}}
 [data-theme="light"] .essence-form-panel,[data-theme="light"] .essence-catalog-panel,[data-theme="light"] .essence-card{background:#fff}
 [data-theme="light"] #essence-form input,[data-theme="light"] #essence-form select,[data-theme="light"] #essence-form textarea,[data-theme="light"] #essence-search{background:#fbfaf9}
+
+/* Blocks 03–04: purchase lots and manual source review */
+.essence-operations-section,.essence-research-section{margin-top:30px;padding-top:26px;border-top:1px solid var(--border,rgba(255,255,255,.1))}
+.essence-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:18px}
+.essence-section-heading h2{margin:3px 0 5px;font-size:1.35rem}
+.essence-section-heading p:not(.eyebrow){margin:0;color:var(--muted,#a99fa6);font-size:.83rem;line-height:1.55}
+.essence-lot-workspace,.essence-research-workspace{display:grid;grid-template-columns:minmax(280px,.82fr) minmax(0,1.18fr);gap:18px;align-items:start}
+#essence-lot-form,#essence-research-form,#essence-provenance-form{display:grid;gap:8px}
+#essence-lot-form label,#essence-research-form label,#essence-provenance-form label{margin-top:7px;font-size:.81rem;font-weight:650}
+#essence-lot-form label span{color:#d58d8d}
+#essence-lot-form input,#essence-lot-form select,#essence-lot-form textarea,#essence-research-form input,#essence-research-form select,#essence-provenance-form input,#essence-provenance-form select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--border,rgba(255,255,255,.13));border-radius:10px;color:inherit;background:var(--input,rgba(0,0,0,.14));font:inherit;font-size:.88rem}
+.essence-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.essence-input-grid>div{min-width:0}
+.essence-lot-list{display:grid;gap:12px}
+.essence-lot-card{min-width:0;padding:15px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px}
+.essence-lot-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.essence-lot-card-head h3{margin:5px 0 4px;font-size:1rem}
+.essence-lot-card-head p{margin:0;color:var(--muted,#a99fa6);font-size:.76rem}
+.essence-lot-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:13px 0;margin-top:12px;border-top:1px solid var(--border,rgba(255,255,255,.08));border-bottom:1px solid var(--border,rgba(255,255,255,.08))}
+.essence-lot-facts small{display:block;margin-bottom:4px;color:var(--muted,#a99fa6);font-size:.7rem}
+.essence-lot-facts strong{font-size:.84rem;overflow-wrap:anywhere}
+.essence-research-notice{padding:12px 14px;border:1px solid rgba(191,155,105,.26);border-radius:11px;background:rgba(191,155,105,.07);font-size:.78rem;line-height:1.55;color:var(--muted,#a99fa6)}
+.essence-research-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.essence-research-item p{margin:5px 0;color:var(--muted,#a99fa6);font-size:.75rem;line-height:1.5}
+.essence-research-item a{font-size:.75rem;color:var(--accent,#c9a777)}
+.essence-research-item button{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(191,155,105,.35);border-radius:9px;color:var(--accent,#c9a777);background:transparent;font:inherit;font-size:.73rem;cursor:pointer}
+@media(max-width:920px){.essence-lot-workspace,.essence-research-workspace{grid-template-columns:1fr}}
+@media(max-width:560px){.essence-section-heading,.essence-lot-card-head{display:grid}.essence-input-grid,.essence-lot-facts{grid-template-columns:1fr}.essence-research-item{display:grid}}
