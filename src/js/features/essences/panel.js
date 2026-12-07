@@ -70,22 +70,22 @@ export function renderEssenceView(state = {}) {
             <h2>${editing ? "Actualizar esencia" : "Registrar esencia"}</h2></div></div>
           <form id="essence-form">
             <label for="essence-name">Nombre de la esencia <span>*</span></label>
-            <input id="essence-name" name="name" type="text" maxlength="90" required value="${esc(identity.name)}" placeholder="Ej. Santal 33">
+            <input id="essence-name" name="name" type="text" maxlength="90" required value="${esc(identity.name)}">
             <label for="essence-supplier">Proveedor</label>
             <input id="essence-supplier" name="supplierName" type="text" maxlength="100" value="${esc(identity.supplierName)}">
             <label for="essence-reference">Perfume de referencia / inspiración</label>
-            <input id="essence-reference" name="referencePerfume" type="text" maxlength="120" value="${esc(identity.referencePerfume)}" placeholder="Ej. Le Labo Santal 33">
+            <input id="essence-reference" name="referencePerfume" type="text" maxlength="120" value="${esc(identity.referencePerfume)}">
             <label for="essence-audience">Público objetivo</label>
             <select id="essence-audience" name="audience">
               ${Object.entries(AUDIENCE_LABELS).map(([value, label]) => '<option value="' + value + '" ' + ((identity.audience ?? "unspecified") === value ? "selected" : "") + ">" + label + "</option>").join("")}
             </select>
             <details class="essence-optional-fields"><summary>Perfil olfativo (opcional)</summary>
             <label for="essence-family">Familia olfativa</label>
-            <input id="essence-family" name="family" type="text" maxlength="80" value="${esc(profile.family)}" placeholder="Ej. Amaderada, oriental, cítrica">
+            <input id="essence-family" name="family" type="text" maxlength="80" value="${esc(profile.family)}">
             <label for="essence-subfamilies">Subfamilias <small>Separadas por coma</small></label>
-            <input id="essence-subfamilies" name="subfamilies" type="text" value="${esc(terms(profile.subfamilies))}" placeholder="Amaderada, especiada">
+            <input id="essence-subfamilies" name="subfamilies" type="text" value="${esc(terms(profile.subfamilies))}">
             <label for="essence-accords">Acordes principales <small>Separados por coma</small></label>
-            <input id="essence-accords" name="accords" type="text" value="${esc(terms(profile.accords))}" placeholder="Amaderado, cremoso, cálido">
+            <input id="essence-accords" name="accords" type="text" value="${esc(terms(profile.accords))}">
             <label for="essence-top">Notas de salida <small>Separadas por coma</small></label>
             <textarea id="essence-top" name="topNotes" rows="2">${esc(terms(notes.top))}</textarea>
             <label for="essence-heart">Notas de corazón <small>Separadas por coma</small></label>
