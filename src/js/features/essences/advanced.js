@@ -2,10 +2,12 @@ import { createEssenceRepository } from "./repository.js";
 import { createEssenceDocument } from "./evidence-model.js";
 import { createEssenceFormula, calculateEssenceFormula } from "./formula-model.js";
 import { createEssenceProductionPlan } from "./production-model.js";
+import { createFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
+import { createProductionCostSheet, calculateProductionCostSheet } from "./production-cost-model.js";
 
 const app = document.querySelector("#app");
 const repo = createEssenceRepository();
-const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", editingFormulaId: null, rows: [] };
+const state = { essences: [], lots: [], documents: [], formulas: [], productions: [], finishedStock: [], costSheets: [], storageMode: "IndexedDB", docError: "", formulaError: "", productionError: "", finishedStockError: "", stockMovementError: "", costError: "", finishedRowsByProduction: {}, editingFormulaId: null, rows: [] };
 let root = null;
 let busy = false;
 
@@ -20,8 +22,8 @@ const today = () => new Date().toISOString().slice(0,10);
 const dateText = (v) => v ? new Date(v + "T00:00:00Z").toLocaleDateString("es-NI",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "Sin fecha";
 
 async function load() {
-  const [essences,lots,documents,formulas,productions] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans()]);
-  Object.assign(state,{essences,lots,documents,formulas,productions,storageMode:repo.getStorageMode()});
+  const [essences,lots,documents,formulas,productions,finishedStock,costSheets] = await Promise.all([repo.list(),repo.listLots(),repo.listDocuments(),repo.listFormulas(),repo.listProductionPlans(),repo.listFinishedStock(),repo.listCostSheets()]);
+  Object.assign(state,{essences,lots,documents,formulas,productions,finishedStock,costSheets,storageMode:repo.getStorageMode()});
   paint();
 }
 function renderDocuments() {
@@ -175,10 +177,59 @@ function renderBlock08() {
   </section>`;
 }
 
+
+function renderFinishedRows(productionId){
+  const rows=state.finishedRowsByProduction[productionId]??(state.finishedRowsByProduction[productionId]=[
+    {sizeMl:30,units:0},{sizeMl:50,units:0},{sizeMl:100,units:0}
+  ]);
+  return rows.map((row,i)=>'<div class="essence-finished-row"><label>Contenido (ml)<input type="number" name="sizeMl" min="0.001" max="10000" step="0.001" required value="'+esc(row.sizeMl)+'"></label><label>Unidades envasadas<input type="number" name="units" min="0" max="1000000" step="1" required value="'+esc(row.units)+'"></label><button type="button" class="essence-secondary" data-finished-row-remove="'+i+'" data-production="'+esc(productionId)+'">Quitar</button></div>').join("");
+}
+function readFinishedRows(form){
+  const data=new FormData(form),sizes=data.getAll("sizeMl"),units=data.getAll("units");
+  return sizes.map((sizeMl,i)=>({sizeMl:Number(sizeMl),unitsProduced:Number(units[i])})).filter(row=>row.unitsProduced>0);
+}
+function renderFinishedStockCard(batch){
+  const lines=batch.packagings.map(p=>{
+    const outTypes=["sale","sample","damage","gift"],out=batch.movements.filter(m=>m.packagingId===p.id&&outTypes.includes(m.type)).reduce((s,m)=>s+m.quantity,0);
+    const returned=batch.movements.filter(m=>m.packagingId===p.id&&m.type==="return").reduce((s,m)=>s+m.quantity,0);
+    return '<div class="essence-finished-line"><div><strong>'+num(p.sizeMl)+' ml</strong><small>'+p.unitsAvailable+' disponibles de '+p.unitsProduced+' envasadas</small></div><form data-stock-movement data-stock-id="'+esc(batch.id)+'"><input type="hidden" name="packagingId" value="'+esc(p.id)+'"><label>Movimiento<select name="type"><option value="sale">Venta</option><option value="sample">Muestra</option><option value="gift">Regalo</option><option value="damage">Daño / pérdida</option><option value="return">Devolución</option></select></label><label>Unidades<input type="number" name="quantity" min="1" step="1" max="1000000" value="1" required></label><button type="submit">Registrar</button></form><small class="essence-finished-line-meta">Salidas: '+out+' · Devoluciones: '+returned+'</small></div>';
+  }).join("");
+  const history=batch.movements.length?'<div class="essence-finished-history"><strong>Últimos movimientos</strong>'+batch.movements.slice(-5).reverse().map(m=>'<p>'+esc(({sale:"Venta",sample:"Muestra",gift:"Regalo",damage:"Daño / pérdida",return:"Devolución"}[m.type]||m.type))+' · '+m.quantity+' ud. · '+esc(dateText(m.movedAt.slice(0,10)))+(m.notes?' · '+esc(m.notes):"")+'</p>').join("")+'</div>':"";
+  return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">INVENTARIO TERMINADO</span><h3>'+esc(batch.productName)+'</h3><p>'+esc(batch.batchCode)+'</p></div><span class="essence-status">Registrado</span></div><div class="essence-document-meta"><span>Producido: '+num(batch.actualOutputMl)+' ml</span><span>Envasado: '+num(batch.packagedMl)+' ml</span><span>Merma: '+num(batch.shrinkageMl)+' ml</span><span>Granel restante: '+num(batch.looseMl)+' ml</span></div><div class="essence-finished-lines">'+lines+'</div>'+history+'</article>';
+}
+function renderBlock09(){
+  const executed=state.productions.filter(p=>p.status==="executed"&&!state.finishedStock.some(s=>s.productionId===p.id));
+  const pending=executed.length?'<div class="essence-production-list">'+executed.map(p=>'<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">BLOQUE 09 · INGRESO A INVENTARIO</span><h3>'+esc(p.productName)+'</h3><p>'+esc(p.batchCode)+' · Producción '+esc(dateText(p.executedAt.slice(0,10)))+'</p></div><span class="essence-status">'+num(p.actualOutputMl)+' ml</span></div><form data-finished-stock-form data-production-id="'+esc(p.id)+'"><p class="essence-storage-note">Distribuí el volumen real entre las presentaciones que envasaste. Las filas con cero unidades se ignoran.</p><div class="essence-finished-rows">'+renderFinishedRows(p.id)+'</div><button type="button" class="essence-secondary" data-finished-row-add="'+esc(p.id)+'">＋ Agregar presentación</button><label class="essence-finished-shrinkage-label">Merma de envasado (ml)<input type="number" name="shrinkageMl" min="0" max="'+p.actualOutputMl+'" step="0.001" value="0"></label><p class="essence-storage-note">La suma de unidades × contenido más la merma no puede superar '+num(p.actualOutputMl)+' ml.</p><div class="essence-form-actions"><button type="submit" class="essence-primary">Registrar producto terminado</button></div></form></article>').join("")+'</div>':'<div class="essence-empty"><strong>No hay producciones pendientes de ingreso.</strong><p>Primero ejecutá una orden en el Bloque 08. Cada fabricación solo puede ingresar una vez al inventario.</p></div>';
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 09 · PRODUCTO TERMINADO</p><h2>Inventario de presentaciones</h2><p>Convertí una fabricación ejecutada en unidades envasadas y saldo a granel.</p></div><span class="essence-step">09 / 14</span></div><p class="essence-research-notice">El inventario se crea únicamente desde una fabricación ejecutada. Las cantidades envasadas se controlan por tamaño; la merma y el volumen a granel permanecen separados. Ventas, muestras, regalos, daños y devoluciones generan movimientos auditables.</p>'+(state.finishedStockError?'<p class="essence-error" role="alert">'+esc(state.finishedStockError)+'</p>':"")+(state.stockMovementError?'<p class="essence-error" role="alert">'+esc(state.stockMovementError)+'</p>':"")+'<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">FABRICACIONES DISPONIBLES</p><h3>Registrar en inventario</h3></div><span class="essence-step">'+executed.length+'</span></div>'+pending+'<div class="essence-section-heading essence-formula-saved-heading"><div><p class="eyebrow">EXISTENCIAS</p><h3>Producto terminado</h3></div><span class="essence-step">'+state.finishedStock.length+'</span></div>'+(state.finishedStock.length?'<div class="essence-production-list">'+state.finishedStock.map(renderFinishedStockCard).join("")+'</div>':'<div class="essence-empty"><strong>Sin producto terminado registrado.</strong><p>Las producciones ejecutadas aparecerán aquí para registrar sus presentaciones.</p></div>')+'</section>';
+}
+function renderCostSummary(sheet,stock){
+  const calc=calculateProductionCostSheet(sheet,stock);
+  const money=values=>["NIO","USD"].filter(code=>values[code]>0).map(code=>cash(values[code],code)).join(" · ")||"C$0.00 / $0.00";
+  const units=calc.unitCostsByPresentation.map(row=>'<tr><td>'+num(row.sizeMl)+' ml</td><td>'+row.unitsAvailable+' / '+row.unitsProduced+'</td><td>'+cash(row.unitCostByCurrency.NIO,"NIO")+'</td><td>'+cash(row.unitCostByCurrency.USD,"USD")+'</td></tr>').join("");
+  return '<div class="essence-cost-summary"><div><small>Materias primas reales</small><strong>'+money(calc.materialTotals)+'</strong></div><div><small>Costos directos</small><strong>'+money(calc.directTotals)+'</strong></div><div><small>Empaque total</small><strong>'+money(calc.packagingTotals)+'</strong></div><div><small>Costo total del lote</small><strong>'+money(calc.batchTotals)+'</strong></div></div><div class="essence-table-scroll"><table><thead><tr><th>Presentación</th><th>Stock</th><th>Costo unitario NIO</th><th>Costo unitario USD</th></tr></thead><tbody>'+units+'</tbody></table></div>';
+}
+function renderBlock10(){
+  if(!state.finishedStock.length)return '<section class="essence-operations-section"><p class="eyebrow">BLOQUE 10 · COSTOS DE FABRICACIÓN</p><h2>Costeo por lote</h2><p>Primero registrá un ingreso de producto terminado en el Bloque 09.</p></section>';
+  const cards=state.finishedStock.map(stock=>{
+    const production=state.productions.find(p=>p.id===stock.productionId);
+    if(!production)return "";
+    const sheet=state.costSheets.find(s=>s.productionId===production.id);
+    const direct=(category,label)=>{const row=sheet?.directCosts.find(x=>x.category===category);return {amount:row?.amount??"",currency:row?.currency??"NIO",description:row?.description??label};};
+    const labor=direct("labor","Mano de obra"),utilities=direct("utilities","Servicios / energía"),transport=direct("transport","Transporte"),other=direct("other","Otros");
+    const fields=(key,label,row)=>'<div class="essence-cost-input"><label>'+label+' <small>Importe</small><input name="'+key+'Amount" type="number" min="0" max="100000000" step="0.01" value="'+esc(row.amount)+'"></label><label>Moneda<select name="'+key+'Currency"><option value="NIO" '+(row.currency==="NIO"?"selected":"")+'>C$ NIO</option><option value="USD" '+(row.currency==="USD"?"selected":"")+'>$ USD</option></select></label></div>';
+    const packFields=stock.packagings.map(p=>{
+      const row=sheet?.packagingCosts.find(x=>x.packagingId===p.id);
+      return '<div class="essence-cost-input"><strong>'+num(p.sizeMl)+' ml · '+p.unitsProduced+' unidades</strong><label>Costo de empaque por unidad<input type="number" name="packCost" data-packaging-id="'+esc(p.id)+'" min="0" max="100000000" step="0.01" value="'+esc(row?.unitCost??0)+'"></label><label>Moneda<select name="packCurrency" data-packaging-id="'+esc(p.id)+'"><option value="NIO" '+(row?.currency==="NIO"||!row?"selected":"")+'>C$ NIO</option><option value="USD" '+(row?.currency==="USD"?"selected":"")+'>$ USD</option></select></label></div>';
+    }).join("");
+    return '<article class="essence-production-card"><div class="essence-production-head"><div><span class="essence-kicker">'+(sheet?"FICHA DE COSTOS GUARDADA":"BLOQUE 10 · NUEVO COSTEO")+'</span><h3>'+esc(stock.productName)+'</h3><p>'+esc(stock.batchCode)+' · '+num(stock.actualOutputMl)+' ml reales</p></div><span class="essence-status">'+(sheet?"Actualizable":"Pendiente")+'</span></div><form data-production-cost-form data-production-id="'+esc(production.id)+'" data-stock-id="'+esc(stock.id)+'"><h4>Costos directos del lote</h4>'+fields("labor","Mano de obra",labor)+fields("utilities","Servicios / energía",utilities)+fields("transport","Transporte",transport)+fields("other","Otros",other)+'<h4>Empaque por presentación</h4>'+packFields+'<label class="essence-cost-notes-label">Observaciones<textarea name="notes" rows="2" maxlength="700">'+esc(sheet?.notes||"")+'</textarea></label><div class="essence-form-actions"><button class="essence-primary" type="submit">'+(sheet?"Actualizar ficha de costos":"Guardar ficha de costos")+'</button></div></form>'+(sheet?'<div class="essence-cost-result"><h4>Resultado por lote y presentación</h4>'+renderCostSummary(sheet,stock)+'</div>':'')+'</article>';
+  }).join("");
+  return '<section class="essence-operations-section essence-production-section"><div class="essence-section-heading"><div><p class="eyebrow">BLOQUE 10 · COSTEO Y VALORACIÓN</p><h2>Costos reales por lote</h2><p>Calculá el costo total y el costo unitario de cada presentación.</p></div><span class="essence-step">10 / 14</span></div><p class="essence-research-notice">El costo de materias primas se calcula con el consumo real de la fabricación y el costo por ml registrado al crear la orden. Podés añadir mano de obra, servicios, transporte, otros costos y empaque por unidad. NIO y USD se mantienen separados, sin conversión ni precio de venta sugerido.</p>'+(state.costError?'<p class="essence-error" role="alert">'+esc(state.costError)+'</p>':"")+'<div class="essence-production-list">'+cards+'</div></section>';
+}
+
 function paint() {
   if(!root)return;
   if(!state.rows.length&&state.lots.length)state.rows=[{lotId:state.lots[0].id,concentrateSharePercent:100}];
-  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08();
+  root.innerHTML=renderBlock05()+renderBlock06()+renderBlock07()+renderBlock08()+renderBlock09()+renderBlock10();
   updatePreview();
 }
 function ensureMounted() {

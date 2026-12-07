@@ -21,7 +21,7 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.ok(index.includes("essences.css"));
   assert.ok(index.includes("essences/controller.js"));
   assert.ok(index.includes("essences/advanced.js"));
-  assert.ok(sw.includes("shell-v56"));
+  assert.ok(sw.includes("shell-v57"));
   assert.ok(sw.includes("features/essences/model.js"));
   assert.ok(sw.includes("features/essences/repository.js"));
   assert.ok(sw.includes("features/essences/panel.js"));
@@ -31,10 +31,14 @@ test("essence catalog is connected to the UI, PWA shell and free local storage",
   assert.ok(sw.includes("features/essences/evidence-model.js"));
   assert.ok(sw.includes("features/essences/formula-model.js"));
   assert.ok(sw.includes("features/essences/advanced.js"));
+  assert.ok(sw.includes("features/essences/finished-stock-model.js"));
+  assert.ok(sw.includes("features/essences/production-cost-model.js"));
   assert.match(repository, /DOCUMENTS/);
   assert.match(repository, /FORMULAS/);
   assert.match(repository, /PRODUCTIONS/);
-  assert.match(repository, /DB_VERSION=4/);
+  assert.match(repository, /DB_VERSION=6/);
+  assert.match(repository, /FINISHED_STOCK/);
+  assert.match(repository, /COST_SHEETS/);
   assert.match(repository, /jb-perfume-lab-essence-catalog/);
   assert.match(controller, /data-delete-essence/);
 });

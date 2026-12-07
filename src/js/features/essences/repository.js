@@ -2,15 +2,19 @@ import { validateEssenceProfile, validateEssenceLot } from "./model.js";
 import { validateEssenceDocument, validateDocumentAttachment } from "./evidence-model.js";
 import { validateEssenceFormula } from "./formula-model.js";
 import { validateEssenceProductionPlan, executeEssenceProductionPlan } from "./production-model.js";
+import { validateFinishedStockBatch, recordFinishedStockMovement } from "./finished-stock-model.js";
+import { validateProductionCostSheet } from "./production-cost-model.js";
 
-const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=4;
-const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions";
+const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=6;
+const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas", PRODUCTIONS="productions", FINISHED_STOCK="finishedStock", COST_SHEETS="costSheets";
 const KEYS={
   essences:"jb-perfume-lab-essences-v1",
   lots:"jb-perfume-lab-essence-lots-v1",
   documents:"jb-perfume-lab-essence-documents-v1",
   formulas:"jb-perfume-lab-essence-formulas-v1",
-  productions:"jb-perfume-lab-essence-productions-v1"
+  productions:"jb-perfume-lab-essence-productions-v1",
+  finishedStock:"jb-perfume-lab-finished-stock-v1",
+  costSheets:"jb-perfume-lab-production-cost-sheets-v1"
 };
 const requestResult=request=>new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result);
@@ -47,6 +51,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
         if(!db.objectStoreNames.contains(DOCUMENTS))db.createObjectStore(DOCUMENTS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(FORMULAS))db.createObjectStore(FORMULAS,{keyPath:"id"});
         if(!db.objectStoreNames.contains(PRODUCTIONS))db.createObjectStore(PRODUCTIONS,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(FINISHED_STOCK))db.createObjectStore(FINISHED_STOCK,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(COST_SHEETS))db.createObjectStore(COST_SHEETS,{keyPath:"id"});
       };
       request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
       request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
@@ -298,6 +304,78 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     return result;
   }
 
+
+  async function listFinishedStock(){
+    return (await readStore(FINISHED_STOCK,KEYS.finishedStock,validateFinishedStockBatch,"inventario terminado"))
+      .sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  }
+  async function getFinishedStock(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.finishedStock,validateFinishedStockBatch,"inventario terminado").find(x=>x.id===id);
+    else row=await getRaw(FINISHED_STOCK,id);
+    return row?validateFinishedStockBatch(row):null;
+  }
+  async function putFinishedStock(batch){
+    const row=validateFinishedStockBatch(batch);
+    const production=await getProductionPlan(row.productionId);
+    if(!production||production.status!=="executed"||production.actualOutputMl!==row.actualOutputMl){
+      throw new Error("El inventario debe corresponder a una fabricación ejecutada y a su volumen real.");
+    }
+    const current=await listFinishedStock();
+    if(current.some(item=>item.productionId===row.productionId))throw new Error("Esta fabricación ya ingresó al inventario de producto terminado.");
+    if(current.some(item=>item.batchCode.toLocaleLowerCase("es")===row.batchCode.toLocaleLowerCase("es")))throw new Error("Ese código de lote ya existe en el inventario terminado.");
+    await writeOne(FINISHED_STOCK,KEYS.finishedStock,row,validateFinishedStockBatch,"inventario terminado");
+    return row;
+  }
+  async function recordStockMovement(id,input){
+    const db=await openDatabase();
+    if(!db){
+      const current=await getFinishedStock(id);
+      if(!current)throw new Error("No se encontró el lote de producto terminado.");
+      const updated=recordFinishedStockMovement(current,input);
+      await writeOne(FINISHED_STOCK,KEYS.finishedStock,updated,validateFinishedStockBatch,"inventario terminado");
+      return updated;
+    }
+    const tx=db.transaction(FINISHED_STOCK,"readwrite"),finished=transactionFinished(tx);
+    let result=null,failure=null;
+    const request=tx.objectStore(FINISHED_STOCK).get(id);
+    request.onsuccess=()=>{
+      try{
+        if(!request.result)throw new Error("No se encontró el lote de producto terminado.");
+        result=recordFinishedStockMovement(request.result,input);
+        tx.objectStore(FINISHED_STOCK).put(result);
+      }catch(error){failure=error;try{tx.abort();}catch{}}
+    };
+    request.onerror=()=>{failure=request.error;try{tx.abort();}catch{}};
+    try{await finished;}catch(error){throw failure||error;}
+    if(failure)throw failure;
+    return result;
+  }
+  async function listCostSheets(){
+    return (await readStore(COST_SHEETS,KEYS.costSheets,validateProductionCostSheet,"fichas de costos"))
+      .sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  }
+  async function getCostSheet(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.costSheets,validateProductionCostSheet,"fichas de costos").find(x=>x.id===id);
+    else row=await getRaw(COST_SHEETS,id);
+    return row?validateProductionCostSheet(row):null;
+  }
+  async function putCostSheet(sheet){
+    const row=validateProductionCostSheet(sheet);
+    const production=await getProductionPlan(row.productionId);
+    const stock=(await listFinishedStock()).find(item=>item.id===row.stockBatchId);
+    if(!production||production.status!=="executed"||!stock||stock.productionId!==row.productionId){
+      throw new Error("La ficha de costos debe vincularse a una fabricación ejecutada y su inventario terminado.");
+    }
+    const current=await getCostSheet(row.id);
+    if(current&&current.productionId!==row.productionId)throw new Error("La ficha ya está asociada a otra fabricación.");
+    await writeOne(COST_SHEETS,KEYS.costSheets,row,validateProductionCostSheet,"fichas de costos");
+    return row;
+  }
+
   async function removeEssence(id){
     if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar una esencia porque tiene lotes asociados.");
     if((await listDocuments()).some(doc=>doc.essenceId===id))throw new Error("No se puede eliminar una esencia porque tiene documentos asociados.");
@@ -312,8 +390,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
   async function clear(){
     const db=await openDatabase();
     if(!db){for(const key of Object.values(KEYS))storage?.removeItem(key);return;}
-    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS],"readwrite");
-    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS])tx.objectStore(name).clear();
+    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS],"readwrite");
+    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS,PRODUCTIONS,FINISHED_STOCK,COST_SHEETS])tx.objectStore(name).clear();
     await transactionFinished(tx);
   }
   return {
@@ -322,6 +400,8 @@ export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,stora
     listDocuments,getDocument,putDocument,getDocumentAttachment,removeDocument,
     listFormulas,getFormula,putFormula,removeFormula,
     listProductionPlans,getProductionPlan,putProductionPlan,executeProductionPlan,
+    listFinishedStock,getFinishedStock,putFinishedStock,recordStockMovement,
+    listCostSheets,getCostSheet,putCostSheet,
     getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
   };
 }
