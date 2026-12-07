@@ -79,3 +79,35 @@
 .essence-research-item button{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(191,155,105,.35);border-radius:9px;color:var(--accent,#c9a777);background:transparent;font:inherit;font-size:.73rem;cursor:pointer}
 @media(max-width:920px){.essence-lot-workspace,.essence-research-workspace{grid-template-columns:1fr}}
 @media(max-width:560px){.essence-section-heading,.essence-lot-card-head{display:grid}.essence-input-grid,.essence-lot-facts{grid-template-columns:1fr}.essence-research-item{display:grid}}
+
+/* New essence stage — Blocks 05–06 */
+.essence-evidence-workspace,.essence-formula-workspace{display:grid;grid-template-columns:minmax(280px,.86fr) minmax(0,1.14fr);gap:18px;align-items:start}
+#essence-document-form,#essence-formula-form{display:grid;gap:8px}
+#essence-document-form label,#essence-formula-form label{margin-top:7px;font-size:.81rem;font-weight:650}
+#essence-document-form label span,#essence-formula-form label span{color:#d58d8d}
+#essence-document-form label small{margin-left:4px;color:var(--muted,#a99fa6);font-weight:400}
+#essence-document-form input,#essence-document-form select,#essence-document-form textarea,#essence-formula-form input,#essence-formula-form select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--border,rgba(255,255,255,.13));border-radius:10px;color:inherit;background:var(--input,rgba(0,0,0,.14));font:inherit;font-size:.88rem}
+#essence-document-form input[type="file"]{font-size:.78rem;padding:9px}
+.essence-document-list,.essence-formula-list{display:grid;gap:12px}
+.essence-document-card,.essence-formula-card{min-width:0;padding:15px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;background:rgba(255,255,255,.018)}
+.essence-document-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.essence-document-heading h3,.essence-formula-card h3{margin:5px 0 4px;font-size:.98rem;overflow-wrap:anywhere}
+.essence-document-heading p,.essence-formula-card p{margin:0 0 5px;color:var(--muted,#a99fa6);font-size:.76rem;line-height:1.5}
+.essence-document-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px 0;margin-top:10px;border-top:1px solid var(--border,rgba(255,255,255,.08));font-size:.73rem;color:var(--muted,#a99fa6)}
+.essence-document-file{margin:5px 0;color:var(--accent,#c9a777);font-size:.75rem;overflow-wrap:anywhere}
+.essence-document-link{display:inline-flex;align-items:center;min-height:36px;padding:7px 10px;border:1px solid var(--border,rgba(255,255,255,.13));border-radius:10px;color:var(--accent,#c9a777);font-size:.8rem;text-decoration:none}
+.essence-formula-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(120px,.7fr) auto;gap:10px;align-items:end;margin:10px 0;padding:12px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:12px}
+.essence-formula-row button{min-height:40px}
+.essence-formula-preview{display:grid;gap:12px;padding:13px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:12px}
+.essence-formula-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.essence-formula-summary>div{display:grid;gap:4px}
+.essence-formula-summary small{color:var(--muted,#a99fa6);font-size:.72rem}
+.essence-formula-summary strong{font-size:.95rem;overflow-wrap:anywhere}
+.essence-table-scroll{width:100%;overflow-x:auto}
+.essence-table-scroll table{width:100%;border-collapse:collapse;font-size:.74rem}
+.essence-table-scroll th,.essence-table-scroll td{padding:8px 7px;border-bottom:1px solid var(--border,rgba(255,255,255,.08));text-align:left;white-space:nowrap}
+.essence-stock-ok{margin:0;color:#74b98a;font-size:.78rem}
+.essence-formula-saved-heading{margin-top:25px}
+[data-theme="light"] .essence-document-card,[data-theme="light"] .essence-formula-card{background:#fff}
+@media(max-width:920px){.essence-evidence-workspace,.essence-formula-workspace{grid-template-columns:1fr}}
+@media(max-width:560px){.essence-document-heading{display:grid}.essence-document-meta,.essence-formula-summary{grid-template-columns:1fr}.essence-formula-row{grid-template-columns:1fr}.essence-formula-row button{justify-self:start}}

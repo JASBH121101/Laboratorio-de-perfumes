@@ -35,6 +35,9 @@ jobs:
           node --check src/js/features/essences/controller.js
           node --check src/js/features/essences/operations.js
           node --check src/js/features/essences/research.js
+          node --check src/js/features/essences/evidence-model.js
+          node --check src/js/features/essences/formula-model.js
+          node --check src/js/features/essences/advanced.js
           node --check src/js/ui/views.js
           node --check src/js/core/navigation.js
           node --check src/js/core/pwa.js

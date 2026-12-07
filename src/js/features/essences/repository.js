@@ -1,34 +1,216 @@
 import { validateEssenceProfile, validateEssenceLot } from "./model.js";
-const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=2, STORE_NAME="essences", LOT_STORE_NAME="lots";
-const FALLBACK_KEY="jb-perfume-lab-essences-v1", LOT_FALLBACK_KEY="jb-perfume-lab-essence-lots-v1";
-function requestResult(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Falló una operación del catálogo."));});}
-function transactionFinished(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||new Error("La operación local fue cancelada."));tx.onerror=()=>reject(tx.error||new Error("Falló la transacción local."));});}
+import { validateEssenceDocument, validateDocumentAttachment } from "./evidence-model.js";
+import { validateEssenceFormula } from "./formula-model.js";
+
+const DB_NAME="jb-perfume-lab-essence-catalog", DB_VERSION=3;
+const STORE="essences", LOTS="lots", DOCUMENTS="documents", FORMULAS="formulas";
+const KEYS={
+  essences:"jb-perfume-lab-essences-v1",
+  lots:"jb-perfume-lab-essence-lots-v1",
+  documents:"jb-perfume-lab-essence-documents-v1",
+  formulas:"jb-perfume-lab-essence-formulas-v1"
+};
+const requestResult=request=>new Promise((resolve,reject)=>{
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("Falló una operación del catálogo local."));
+});
+const transactionFinished=tx=>new Promise((resolve,reject)=>{
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error||new Error("La operación local fue cancelada."));
+  tx.onerror=()=>reject(tx.error||new Error("Falló la transacción local."));
+});
 function defaultStorage(){try{return globalThis.localStorage;}catch{return null;}}
-function readFallback(storage,key,validator,label){if(!storage)throw new Error("El almacenamiento local no está disponible.");const raw=storage.getItem(key);if(!raw)return [];const value=JSON.parse(raw);if(!Array.isArray(value))throw new Error("El respaldo de "+label+" no tiene formato válido.");return value.map(validator);}
-function writeFallback(storage,key,records,validator){if(!storage)throw new Error("El almacenamiento local no está disponible.");storage.setItem(key,JSON.stringify(records.map(validator)));}
+function readFallback(storage,key,validator,label){
+  if(!storage)throw new Error("El almacenamiento local no está disponible.");
+  const raw=storage.getItem(key);if(!raw)return [];
+  const records=JSON.parse(raw);
+  if(!Array.isArray(records))throw new Error("El respaldo de "+label+" no tiene formato válido.");
+  return records.map(validator);
+}
+function writeFallback(storage,key,records,validator){
+  if(!storage)throw new Error("El almacenamiento local no está disponible.");
+  storage.setItem(key,JSON.stringify(records.map(validator)));
+}
+
 export function createEssenceRepository({indexedDBApi=globalThis.indexedDB,storage=defaultStorage()}={}){
- let databasePromise=null,fallbackRequired=!indexedDBApi;
- async function openDatabase(){
-  if(fallbackRequired)return null;
-  if(!databasePromise)databasePromise=new Promise((resolve,reject)=>{
-   const request=indexedDBApi.open(DB_NAME,DB_VERSION);
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME, { keyPath: "id" });if(!db.objectStoreNames.contains(LOT_STORE_NAME))db.createObjectStore(LOT_STORE_NAME,{keyPath:"id"});};
-   request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
-   request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
-   request.onblocked=()=>reject(new Error("Cerrá otras pestañas de JB Perfume Lab para actualizar el catálogo."));
-  }).catch(()=>{fallbackRequired=true;databasePromise=Promise.resolve(null);return null;});
-  return databasePromise;
- }
- async function readStore(store,key,validator,label){const db=await openDatabase();if(!db)return readFallback(storage,key,validator,label);const tx=db.transaction(store,"readonly"),finished=transactionFinished(tx),records=await requestResult(tx.objectStore(store).getAll());await finished;return records.map(validator);}
- async function list(){return (await readStore(STORE_NAME,FALLBACK_KEY,validateEssenceProfile,"esencias")).sort((a,b)=>a.identity.name.localeCompare(b.identity.name,"es",{sensitivity:"base"}));}
- async function get(id){const db=await openDatabase();let item;if(!db)item=readFallback(storage,FALLBACK_KEY,validateEssenceProfile,"esencias").find(x=>x.id===id);else{const tx=db.transaction(STORE_NAME,"readonly"),finished=transactionFinished(tx);item=await requestResult(tx.objectStore(STORE_NAME).get(id));await finished;}return item?validateEssenceProfile(item):null;}
- async function put(profile){const item=validateEssenceProfile(profile),db=await openDatabase();if(!db){const records=readFallback(storage,FALLBACK_KEY,validateEssenceProfile,"esencias"),i=records.findIndex(x=>x.id===item.id);if(i<0)records.push(item);else records[i]=item;writeFallback(storage,FALLBACK_KEY,records,validateEssenceProfile);}else{const tx=db.transaction(STORE_NAME,"readwrite");tx.objectStore(STORE_NAME).put(item);await transactionFinished(tx);}return item;}
- async function listLots(){return (await readStore(LOT_STORE_NAME,LOT_FALLBACK_KEY,validateEssenceLot,"lotes")).sort((a,b)=>b.purchasedAt.localeCompare(a.purchasedAt));}
- async function listLotsByEssence(id){return (await listLots()).filter(x=>x.essenceId===id);}
- async function getLot(id){const db=await openDatabase();let item;if(!db)item=readFallback(storage,LOT_FALLBACK_KEY,validateEssenceLot,"lotes").find(x=>x.id===id);else{const tx=db.transaction(LOT_STORE_NAME,"readonly"),finished=transactionFinished(tx);item=await requestResult(tx.objectStore(LOT_STORE_NAME).get(id));await finished;}return item?validateEssenceLot(item):null;}
- async function putLot(lot){const item=validateEssenceLot(lot);if(!await get(item.essenceId))throw new Error("El lote debe estar vinculado a una esencia existente.");const db=await openDatabase();if(!db){const records=readFallback(storage,LOT_FALLBACK_KEY,validateEssenceLot,"lotes"),i=records.findIndex(x=>x.id===item.id);if(i<0)records.push(item);else records[i]=item;writeFallback(storage,LOT_FALLBACK_KEY,records,validateEssenceLot);}else{const tx=db.transaction(LOT_STORE_NAME,"readwrite");tx.objectStore(LOT_STORE_NAME).put(item);await transactionFinished(tx);}return item;}
- async function removeLot(id){const db=await openDatabase();if(!db){const records=readFallback(storage,LOT_FALLBACK_KEY,validateEssenceLot,"lotes").filter(x=>x.id!==id);writeFallback(storage,LOT_FALLBACK_KEY,records,validateEssenceLot);}else{const tx=db.transaction(LOT_STORE_NAME,"readwrite");tx.objectStore(LOT_STORE_NAME).delete(id);await transactionFinished(tx);}}
- async function remove(id){if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar esta esencia porque tiene lotes asociados. Eliminá sus lotes primero.");const db=await openDatabase();if(!db){const records=readFallback(storage,FALLBACK_KEY,validateEssenceProfile,"esencias").filter(x=>x.id!==id);writeFallback(storage,FALLBACK_KEY,records,validateEssenceProfile);}else{const tx=db.transaction(STORE_NAME,"readwrite");tx.objectStore(STORE_NAME).delete(id);await transactionFinished(tx);}}
- async function clear(){const db=await openDatabase();if(!db){if(!storage)throw new Error("El almacenamiento local no está disponible.");storage.removeItem(FALLBACK_KEY);storage.removeItem(LOT_FALLBACK_KEY);}else{const tx=db.transaction([STORE_NAME,LOT_STORE_NAME],"readwrite");tx.objectStore(STORE_NAME).clear();tx.objectStore(LOT_STORE_NAME).clear();await transactionFinished(tx);}}
- return {list,get,put,remove,clear,listLots,listLotsByEssence,getLot,putLot,removeLot,getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"};
+  let databasePromise=null,fallbackRequired=!indexedDBApi;
+  async function openDatabase(){
+    if(fallbackRequired)return null;
+    if(!databasePromise)databasePromise=new Promise((resolve,reject)=>{
+      const request=indexedDBApi.open(DB_NAME,DB_VERSION);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(LOTS))db.createObjectStore(LOTS,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(DOCUMENTS))db.createObjectStore(DOCUMENTS,{keyPath:"id"});
+        if(!db.objectStoreNames.contains(FORMULAS))db.createObjectStore(FORMULAS,{keyPath:"id"});
+      };
+      request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
+      request.onerror=()=>reject(request.error||new Error("No se pudo abrir el catálogo local."));
+      request.onblocked=()=>reject(new Error("Cerrá otras pestañas de JB Perfume Lab para actualizar el catálogo."));
+    }).catch(()=>{fallbackRequired=true;databasePromise=Promise.resolve(null);return null;});
+    return databasePromise;
+  }
+  async function getRaw(store,id){
+    const db=await openDatabase();if(!db)return null;
+    const tx=db.transaction(store,"readonly"),finished=transactionFinished(tx);
+    const record=await requestResult(tx.objectStore(store).get(id));await finished;return record??null;
+  }
+  async function readStore(store,key,validator,label){
+    const db=await openDatabase();if(!db)return readFallback(storage,key,validator,label);
+    const tx=db.transaction(store,"readonly"),finished=transactionFinished(tx);
+    const rows=await requestResult(tx.objectStore(store).getAll());await finished;
+    return rows.map(validator);
+  }
+  async function writeOne(store,key,record,validator,label){
+    const db=await openDatabase();
+    if(!db){
+      const rows=readFallback(storage,key,validator,label),index=rows.findIndex(item=>item.id===record.id);
+      if(index<0)rows.push(record);else rows[index]=record;
+      writeFallback(storage,key,rows,validator);return;
+    }
+    const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(record);await transactionFinished(tx);
+  }
+  async function deleteOne(store,key,id,validator,label){
+    const db=await openDatabase();
+    if(!db){
+      const rows=readFallback(storage,key,validator,label).filter(item=>item.id!==id);
+      writeFallback(storage,key,rows,validator);return;
+    }
+    const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(id);await transactionFinished(tx);
+  }
+
+  async function list(){
+    return (await readStore(STORE,KEYS.essences,validateEssenceProfile,"esencias"))
+      .sort((a,b)=>a.identity.name.localeCompare(b.identity.name,"es",{sensitivity:"base"}));
+  }
+  async function get(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.essences,validateEssenceProfile,"esencias").find(x=>x.id===id);
+    else row=await getRaw(STORE,id);
+    return row?validateEssenceProfile(row):null;
+  }
+  async function put(profile){
+    const row=validateEssenceProfile(profile);
+    await writeOne(STORE,KEYS.essences,row,validateEssenceProfile,"esencias");return row;
+  }
+
+  async function listLots(){
+    return (await readStore(LOTS,KEYS.lots,validateEssenceLot,"lotes"))
+      .sort((a,b)=>b.purchasedAt.localeCompare(a.purchasedAt));
+  }
+  async function listLotsByEssence(id){return (await listLots()).filter(x=>x.essenceId===id);}
+  async function getLot(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.lots,validateEssenceLot,"lotes").find(x=>x.id===id);
+    else row=await getRaw(LOTS,id);
+    return row?validateEssenceLot(row):null;
+  }
+  async function putLot(lot){
+    const row=validateEssenceLot(lot);
+    if(!await get(row.essenceId))throw new Error("El lote debe estar vinculado a una esencia existente.");
+    if((await listDocuments()).some(doc=>doc.lotId===row.id)&&!await getLot(row.id)){
+      throw new Error("El lote no puede crearse con un identificador usado por un documento.");
+    }
+    await writeOne(LOTS,KEYS.lots,row,validateEssenceLot,"lotes");return row;
+  }
+  async function removeLot(id){
+    if((await listDocuments()).some(doc=>doc.lotId===id))throw new Error("No se puede eliminar el lote porque tiene documentos vinculados.");
+    if((await listFormulas()).some(formula=>formula.components.some(component=>component.lotId===id))){
+      throw new Error("No se puede eliminar el lote porque aparece en una hoja de formulación guardada.");
+    }
+    await deleteOne(LOTS,KEYS.lots,id,validateEssenceLot,"lotes");
+  }
+
+  function docMetadata(row){
+    const {attachment,...metadata}=row;
+    return {...validateEssenceDocument(metadata),hasAttachment:Boolean(attachment)};
+  }
+  async function listDocuments(){
+    const db=await openDatabase();
+    if(!db)return readFallback(storage,KEYS.documents,validateEssenceDocument,"documentos")
+      .sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    const tx=db.transaction(DOCUMENTS,"readonly"),finished=transactionFinished(tx);
+    const rows=await requestResult(tx.objectStore(DOCUMENTS).getAll());await finished;
+    return rows.map(docMetadata).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  }
+  async function getDocument(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.documents,validateEssenceDocument,"documentos").find(x=>x.id===id);
+    else row=await getRaw(DOCUMENTS,id);
+    return row?docMetadata(row):null;
+  }
+  async function putDocument(document,{attachment=null}={}){
+    const file=attachment?validateDocumentAttachment(attachment):{};
+    const row=validateEssenceDocument({...document,...file});
+    if(!await get(row.essenceId))throw new Error("El documento debe estar vinculado a una esencia existente.");
+    if(row.lotId){
+      const lot=await getLot(row.lotId);
+      if(!lot||lot.essenceId!==row.essenceId)throw new Error("El lote del documento no corresponde a la esencia seleccionada.");
+    }
+    const db=await openDatabase();
+    if(!db){
+      if(attachment)throw new Error("Los adjuntos requieren IndexedDB. Guardá la URL del documento en su lugar.");
+      await writeOne(DOCUMENTS,KEYS.documents,row,validateEssenceDocument,"documentos");return row;
+    }
+    const previous=await getRaw(DOCUMENTS,row.id);
+    const tx=db.transaction(DOCUMENTS,"readwrite");
+    tx.objectStore(DOCUMENTS).put({...row,attachment:attachment??previous?.attachment??null});
+    await transactionFinished(tx);return row;
+  }
+  async function getDocumentAttachment(id){
+    const row=await getRaw(DOCUMENTS,id);return row?.attachment??null;
+  }
+  async function removeDocument(id){
+    await deleteOne(DOCUMENTS,KEYS.documents,id,validateEssenceDocument,"documentos");
+  }
+
+  async function listFormulas(){
+    return (await readStore(FORMULAS,KEYS.formulas,validateEssenceFormula,"hojas de formulación"))
+      .sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  }
+  async function getFormula(id){
+    const db=await openDatabase();
+    let row;
+    if(!db)row=readFallback(storage,KEYS.formulas,validateEssenceFormula,"hojas de formulación").find(x=>x.id===id);
+    else row=await getRaw(FORMULAS,id);
+    return row?validateEssenceFormula(row):null;
+  }
+  async function putFormula(formula){
+    const row=validateEssenceFormula(formula);
+    for(const component of row.components){
+      const lot=await getLot(component.lotId);
+      if(!lot||lot.essenceId!==component.essenceId)throw new Error("Cada materia debe vincularse a un lote existente de esa misma esencia.");
+    }
+    await writeOne(FORMULAS,KEYS.formulas,row,validateEssenceFormula,"hojas de formulación");return row;
+  }
+  async function removeFormula(id){
+    await deleteOne(FORMULAS,KEYS.formulas,id,validateEssenceFormula,"hojas de formulación");
+  }
+
+  async function removeEssence(id){
+    if((await listLotsByEssence(id)).length)throw new Error("No se puede eliminar una esencia porque tiene lotes asociados.");
+    if((await listDocuments()).some(doc=>doc.essenceId===id))throw new Error("No se puede eliminar una esencia porque tiene documentos asociados.");
+    if((await listFormulas()).some(formula=>formula.components.some(component=>component.essenceId===id))){
+      throw new Error("No se puede eliminar una esencia que aparezca en una hoja de formulación guardada.");
+    }
+    await deleteOne(STORE,KEYS.essences,id,validateEssenceProfile,"esencias");
+  }
+  async function clear(){
+    const db=await openDatabase();
+    if(!db){for(const key of Object.values(KEYS))storage?.removeItem(key);return;}
+    const tx=db.transaction([STORE,LOTS,DOCUMENTS,FORMULAS],"readwrite");
+    for(const name of [STORE,LOTS,DOCUMENTS,FORMULAS])tx.objectStore(name).clear();
+    await transactionFinished(tx);
+  }
+  return {
+    list,get,put,remove:removeEssence,clear,
+    listLots,listLotsByEssence,getLot,putLot,removeLot,
+    listDocuments,getDocument,putDocument,getDocumentAttachment,removeDocument,
+    listFormulas,getFormula,putFormula,removeFormula,
+    getStorageMode:()=>fallbackRequired?"localStorage":"IndexedDB"
+  };
 }

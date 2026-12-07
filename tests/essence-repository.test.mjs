@@ -42,6 +42,9 @@ test("catalog uses an independent IndexedDB database and object store", async ()
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/js/features/essences/repository.js", import.meta.url), "utf8");
   assert.match(source, /jb-perfume-lab-essence-catalog/);
-  assert.ok(source.includes('createObjectStore(STORE_NAME, { keyPath: "id" })'));
+  assert.match(source, /createObjectStore\(STORE,\s*\{keyPath:"id"\}\)/);
+  assert.match(source, /createObjectStore\(DOCUMENTS,\s*\{keyPath:"id"\}\)/);
+  assert.match(source, /createObjectStore\(FORMULAS,\s*\{keyPath:"id"\}\)/);
+  assert.match(source, /DB_VERSION=3/);
   assert.equal(source.includes("jb-virtual-perfume-lab"), false);
 });
