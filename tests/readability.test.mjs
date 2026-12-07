@@ -30,7 +30,7 @@ test("the application base text size is 16px with comfortable line spacing", asy
 
 test("PWA cache version advances so installed Android clients refresh app assets", async () => {
   const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /shell-v67/);
+  assert.match(sw, /shell-v68/);
   assert.doesNotMatch(sw, /shell-v47/);
 });
 
