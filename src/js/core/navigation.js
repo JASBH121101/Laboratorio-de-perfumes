@@ -1,4 +1,4 @@
-export const VIEWS = Object.freeze(["home", "lab", "notes", "projects"]);
+export const VIEWS = Object.freeze(["home", "lab", "notes", "projects", "essences"]);
 
 export function resolveView(hash = "") {
   const candidate = String(hash).replace(/^#\/?/, "").split(/[/?&]/, 1)[0];

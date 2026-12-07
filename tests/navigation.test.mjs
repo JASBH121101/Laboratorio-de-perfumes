@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveView, viewHash, VIEWS } from "../src/js/core/navigation.js";
 
-test("navigation exposes the four foundation views", () => {
-  assert.deepEqual(VIEWS, ["home", "lab", "notes", "projects"]);
+test("navigation exposes the five foundation views", () => {
+  assert.deepEqual(VIEWS, ["home", "lab", "notes", "projects", "essences"]);
 });
 
 test("resolveView accepts known hashes", () => {

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "jb-virtual-perfume-lab-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v52`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v59`;
 
 const APP_SHELL = [
   "./",
@@ -14,11 +14,27 @@ const APP_SHELL = [
   "./src/css/perfume-library.css",
   "./src/css/laboratory.css",
   "./src/css/analytics.css",
+  "./src/css/essences.css",
   "./src/js/app.js",
   "./src/js/core/navigation.js",
   "./src/js/core/pwa.js",
   "./src/js/features/perfume-library/data.js",
   "./src/js/features/perfume-library/library.js",
+  "./src/js/features/essences/model.js",
+  "./src/js/features/essences/repository.js",
+  "./src/js/features/essences/panel.js",
+  "./src/js/features/essences/controller.js",
+  "./src/js/features/essences/operations.js",
+  "./src/js/features/essences/research.js",
+  "./src/js/features/essences/evidence-model.js",
+  "./src/js/features/essences/formula-model.js",
+  "./src/js/features/essences/advanced.js",
+  "./src/js/features/essences/production-model.js",
+  "./src/js/features/essences/finished-stock-model.js",
+  "./src/js/features/essences/production-cost-model.js",
+  "./src/js/features/essences/inventory-model.js",
+  "./src/js/features/essences/backup.js",
+  "./src/js/features/essences/audit.js",
   "./src/js/features/laboratory/mixing/state.js",
   "./src/js/features/laboratory/mixing/draft-storage.js",
   "./src/js/features/laboratory/mixing/panel.js",
