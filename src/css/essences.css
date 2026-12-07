@@ -732,3 +732,71 @@
   .essence-workflow-category > summary { min-height: 82px; padding: 12px; column-gap: 10px; }
   .essence-workflow-category > summary small { max-width: 28ch; }
 }
+
+
+/* Give each second-level task its own visual container and breathing room. */
+.essence-workflow-category-content {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 13px;
+}
+.essence-workflow-item {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(217,178,124,.2);
+  border-left: 2px solid rgba(217,178,124,.5);
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+  box-shadow: 0 3px 12px rgba(0,0,0,.1);
+}
+.essence-workflow-item > summary {
+  min-height: 54px;
+  padding: 11px 13px;
+  gap: 12px;
+}
+.essence-workflow-item > summary strong {
+  font-weight: 650;
+}
+.essence-workflow-item[open] > summary {
+  border-bottom: 1px solid rgba(217,178,124,.16);
+  background: rgba(217,178,124,.035);
+}
+.essence-workflow-item-content {
+  padding: 11px 12px 12px;
+  background: rgba(0,0,0,.09);
+}
+.essence-workflow-item-content > .essence-operations-section,
+.essence-workflow-item-content > .essence-research-section {
+  padding-top: 0;
+}
+.essence-workflow-item-content .essence-form-panel,
+.essence-workflow-item-content .essence-catalog-panel {
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 9px;
+  background: rgba(0,0,0,.1);
+}
+.essence-workflow-item-content .essence-form-panel + .essence-catalog-panel,
+.essence-workflow-item-content .essence-research-workspace {
+  margin-top: 10px;
+}
+@media(max-width:700px) {
+  .essence-workflow-category-content {
+    gap: 10px;
+    padding: 11px 9px 12px;
+  }
+  .essence-workflow-item {
+    border-radius: 10px;
+  }
+  .essence-workflow-item > summary {
+    min-height: 52px;
+    padding: 11px 12px;
+  }
+  .essence-workflow-item-content {
+    padding: 10px;
+  }
+  .essence-workflow-item-content .essence-form-panel,
+  .essence-workflow-item-content .essence-catalog-panel {
+    padding: 10px;
+  }
+}
