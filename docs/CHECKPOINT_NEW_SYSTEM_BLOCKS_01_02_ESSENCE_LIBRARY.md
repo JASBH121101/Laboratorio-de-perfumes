@@ -29,10 +29,18 @@
 - Persistencia local por dispositivo; no hay sincronización entre teléfonos.
 - No modifica fórmulas ni experimentos anteriores.
 
-## Validación
-- Pruebas unitarias añadidas para normalización, validación, actualización, búsqueda, render seguro y persistencia local alternativa.
-- Validación de estructura y comprobaciones de sintaxis ampliadas.
-- Aún pendientes CI y aceptación visual física en Android.
-- No fusionar a `main` hasta revisión y aprobación del usuario.
+## Validación automatizada
+- **GitHub Actions run #1232** — run ID `47737132110`: SUCCESS.
+- **314/314 pruebas unitarias aprobadas**, 0 fallidas.
+- Comprobación de sintaxis de módulos de navegador: SUCCESS.
+- Validador de estructura, integración de la aplicación y PWA: SUCCESS.
+- PR #85 abierto; los cambios aún no están fusionados a `main`.
 
-**Estado:** código preparado en rama; PR y certificación CI pendientes.
+## Aceptación pendiente
+- [ ] Revisión visual de la nueva sección en Chrome Android.
+- [ ] Registrar una esencia de prueba y comprobar que permanece al recargar.
+- [ ] Editar y eliminar una ficha de prueba.
+- [ ] Verificar la actualización de la shell PWA y su apertura offline después de cargar el sitio online.
+- [ ] Confirmar que las fichas, creaciones y experimentos anteriores siguen accesibles.
+
+**Estado:** Bloques 1–2 automatizadamente validados en la rama del PR #85; aceptación física Android y aprobación del usuario pendientes.
