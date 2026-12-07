@@ -77,10 +77,11 @@ test("sensory experiment storage supports bulk import and creation-linked cleanu
 test("IndexedDB schema is upgraded without replacing the existing creations store", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/js/features/archive/repository.js", import.meta.url), "utf8");
-  assert.match(source, /const DB_VERSION = 3/);
+  assert.match(source, /const DB_VERSION = 4/);
   assert.match(source, /createObjectStore\(STORE_NAME, \{ keyPath: "id" \}\)/);
   assert.match(source, /createObjectStore\(EXPERIMENT_STORE, \{ keyPath: "id" \}\)/);
   assert.match(source, /createObjectStore\(PROFILE_STORE, \{ keyPath: "id" \}\)/);
+  assert.match(source, /createObjectStore\(ESSENCE_STORE, \{ keyPath: "id" \}\)/);
 });
 
 
