@@ -161,3 +161,20 @@
   .essence-finished-line form{grid-template-columns:1fr}
   .essence-cost-summary{grid-template-columns:1fr}
 }
+
+/* JB Perfume Lab — Blocks 11–12: physical counts and inventory reports */
+.essence-stocktake-list{display:grid;gap:10px;margin-bottom:12px}
+.essence-stocktake-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,.65fr);align-items:center;gap:12px;padding:11px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:11px}
+.essence-stocktake-row>div,.essence-stocktake-history article>div{display:grid;gap:4px}
+.essence-stocktake-row small,.essence-stocktake-history small{color:var(--muted,#a99fa6);font-size:.72rem}
+.essence-stocktake-row label{display:grid;gap:5px;font-size:.75rem;font-weight:650}
+.essence-stocktake-row input{width:100%;min-width:0;padding:10px;border:1px solid var(--border,rgba(255,255,255,.13));border-radius:9px;color:inherit;background:var(--input,rgba(0,0,0,.14));font:inherit}
+.essence-stocktake-history{display:grid;gap:8px}
+.essence-stocktake-history article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:11px}
+.essence-inventory-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.essence-inventory-kpis>div,.essence-inventory-value>div{display:grid;gap:5px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:12px;background:var(--surface,rgba(255,255,255,.025))}
+.essence-inventory-kpis small,.essence-inventory-value small{color:var(--muted,#a99fa6);font-size:.72rem}
+.essence-inventory-kpis strong,.essence-inventory-value strong{font-size:1.05rem;overflow-wrap:anywhere}
+.essence-inventory-value{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.essence-inventory-value p{grid-column:1/-1;margin:0}
+@media(max-width:560px){.essence-stocktake-row{grid-template-columns:1fr}.essence-inventory-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.essence-inventory-value{grid-template-columns:1fr}.essence-stocktake-history article{align-items:flex-start}}
