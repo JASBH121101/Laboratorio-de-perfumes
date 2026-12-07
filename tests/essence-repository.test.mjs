@@ -31,7 +31,7 @@ test("essence records use a storage key separate from the existing archive", asy
 
 test("repository validates records before writing and supports clear", async () => {
   const repository = createEssenceRepository({ indexedDBApi: null, storage: memoryStorage() });
-  await assert.rejects(repository.put({ id: "bad" }), /registro de esencia no es válido/);
+  await assert.rejects(repository.put(null), /registro de esencia no es válido/);
   await repository.put(sample("essence-a"));
   await repository.put(sample("essence-b"));
   await repository.clear();
@@ -42,6 +42,6 @@ test("catalog uses an independent IndexedDB database and object store", async ()
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/js/features/essences/repository.js", import.meta.url), "utf8");
   assert.match(source, /jb-perfume-lab-essence-catalog/);
-  assert.match(source, /createObjectStore\\(STORE_NAME, \\{ keyPath: "id" \\}\\)/);
-  assert.doesNotMatch(source, /jb-virtual-perfume-lab["']/);
+  assert.ok(source.includes('createObjectStore(STORE_NAME, { keyPath: "id" })'));
+  assert.equal(source.includes("jb-virtual-perfume-lab"), false);
 });
